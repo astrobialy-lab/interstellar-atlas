@@ -27,6 +27,12 @@ MAX_WORKERS = 20
 PROGRESS_EVERY = 2000
 MANIFEST_VERSION = 3
 
+# Permissions for a dataset shared between Android users.
+# Directories: rwxr-xr-x (0755).
+# Files: rw-r--r-- (0644).
+OBB_DIRECTORY_MODE = 0o777
+OBB_FILE_MODE = 0o666
+
 # Approximate uncompressed TAR header/padding overhead per file.
 # Used only for balancing; actual TAR sizes are recorded afterward.
 TAR_MEMBER_OVERHEAD_BYTES = 1024
@@ -34,6 +40,16 @@ TAR_MEMBER_OVERHEAD_BYTES = 1024
 
 def format_gib(value: int) -> str:
     return f"{value / (1024**3):.2f} GiB"
+
+
+def set_obb_permissions(info: tarfile.TarInfo) -> tarfile.TarInfo:
+    """Store world-readable permissions in each TAR header."""
+    if info.isdir():
+        info.mode = OBB_DIRECTORY_MODE
+    elif info.isfile():
+        info.mode = OBB_FILE_MODE
+
+    return info
 
 
 def generated_archive_paths() -> list[Path]:
@@ -303,7 +319,12 @@ def build_one_part(
 
             # Part 1 creates the directory tree. Other parts contain files only.
             if part_index == 1:
-                tar.add(root, arcname="Data", recursive=False)
+                tar.add(
+                    root,
+                    arcname="Data",
+                    recursive=False,
+                    filter=set_obb_permissions,
+                )
 
                 ordered_dirs = sorted(
                     all_directories,
@@ -321,6 +342,7 @@ def build_one_part(
                         local_dir,
                         arcname=f"Data/{rel_dir}",
                         recursive=False,
+                        filter=set_obb_permissions,
                     )
 
             for index, (rel, _size_bytes) in enumerate(
@@ -335,6 +357,7 @@ def build_one_part(
                     local_file,
                     arcname=f"Data/{rel}",
                     recursive=False,
+                    filter=set_obb_permissions,
                 )
 
                 if index % PROGRESS_EVERY == 0:

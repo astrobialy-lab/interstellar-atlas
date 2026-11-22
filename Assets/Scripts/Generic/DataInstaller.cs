@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Text;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Unity.SharpZipLib.Tar;
@@ -10,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Runs in the first scene. On Quest, it extracts Meta Required Asset Files
-/// from the application's OBB directory into persistentDataPath/Data, then
+/// from the application's OBB directory into OBB/Data, then
 /// loads the main simulation scene. Desktop/editor builds simply load the
 /// main scene and continue using their existing Data locations.
 ///
@@ -30,6 +31,7 @@ public sealed class DataInstaller : MonoBehaviour
     private const string ManifestName = "Data_AndroidTransfer_manifest.json";
     private const string ArchivePrefix = "Data_AndroidTransfer_";
     private const int SupportedManifestVersion = 3;
+    private const string CompletionMarkerVersion = "obb-tar-permissions-v1";
 
     private const string StageDirectoryName = ".DataInstalling";
     private const string BackupDirectoryName = ".DataPrevious";
@@ -93,9 +95,11 @@ public sealed class DataInstaller : MonoBehaviour
             yield break;
         }
 
-        string persistentRoot = Application.persistentDataPath;
-        string dataDirectory = Path.Combine(persistentRoot, "Data");
-        string completionMarker = Path.Combine(persistentRoot, CompletionMarkerName);
+        // Keep the extracted dataset, temporary staging directory, backup, and
+        // completion marker together under the application's OBB directory.
+        string installRoot = obbDirectory;
+        string dataDirectory = Path.Combine(installRoot, "Data");
+        string completionMarker = Path.Combine(installRoot, CompletionMarkerName);
 
         if (IsAlreadyInstalled(dataDirectory, completionMarker, manifest))
         {
@@ -109,7 +113,7 @@ public sealed class DataInstaller : MonoBehaviour
 
         Debug.Log(
             $"[DataInstaller] Installing {manifest.file_count:N0} files " +
-            $"from {manifest.part_count} TAR archive(s)."
+            $"from {manifest.part_count} TAR archive(s) into: {dataDirectory}"
         );
 
         Interlocked.Exchange(ref currentArchiveIndex, 0);
@@ -118,7 +122,7 @@ public sealed class DataInstaller : MonoBehaviour
         Task installTask = Task.Run(() =>
             InstallData(
                 obbDirectory,
-                persistentRoot,
+                installRoot,
                 completionMarker,
                 manifest,
                 ShouldDeleteArchivesAfterExtraction
@@ -157,6 +161,23 @@ public sealed class DataInstaller : MonoBehaviour
     }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
+    [DllImport("libc", EntryPoint = "chmod", SetLastError = true)]
+    private static extern int NativeChmod(string path, uint mode);
+
+    private static void ApplyTarPermissions(string path, int tarMode)
+    {
+        // Keep POSIX permission and special bits, including setgid on directories.
+        uint mode = (uint)(tarMode & 0x0FFF);
+
+        if (NativeChmod(path, mode) != 0)
+        {
+            int error = Marshal.GetLastWin32Error();
+            throw new IOException(
+                $"chmod failed for '{path}'. Mode={Convert.ToString(mode, 8)}, errno={error}."
+            );
+        }
+    }
+
     private static string GetApplicationObbDirectory()
     {
         using (AndroidJavaClass unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
@@ -228,24 +249,24 @@ public sealed class DataInstaller : MonoBehaviour
             return false;
 
         string marker = File.ReadAllText(completionMarker, Encoding.UTF8).Trim();
-        string expected = manifest.transfer_id + "|" + manifest.file_count;
+        string expected = $"{manifest.transfer_id}|{manifest.file_count}|{CompletionMarkerVersion}";
         return string.Equals(marker, expected, StringComparison.Ordinal);
     }
 
     private static void InstallData(
         string obbDirectory,
-        string persistentRoot,
+        string installRoot,
         string completionMarker,
         TransferManifest manifest,
         bool deleteArchivesAfterExtraction)
     {
-        string stageRoot = Path.Combine(persistentRoot, StageDirectoryName);
+        string stageRoot = Path.Combine(installRoot, StageDirectoryName);
         string stageData = Path.Combine(stageRoot, "Data");
-        string finalData = Path.Combine(persistentRoot, "Data");
-        string backupData = Path.Combine(persistentRoot, BackupDirectoryName);
+        string finalData = Path.Combine(installRoot, "Data");
+        string backupData = Path.Combine(installRoot, BackupDirectoryName);
         string stageTransferMarker = Path.Combine(stageRoot, ".transfer_id");
 
-        Directory.CreateDirectory(persistentRoot);
+        Directory.CreateDirectory(installRoot);
 
         // Recover a previous interrupted promotion before starting another install.
         if (!Directory.Exists(finalData) && Directory.Exists(backupData))
@@ -358,7 +379,7 @@ public sealed class DataInstaller : MonoBehaviour
             Directory.Move(stageData, finalData);
             WriteTextAtomic(
                 completionMarker,
-                manifest.transfer_id + "|" + manifest.file_count
+                $"{manifest.transfer_id}|{manifest.file_count}|{CompletionMarkerVersion}"
             );
         }
         catch
@@ -400,6 +421,9 @@ public sealed class DataInstaller : MonoBehaviour
                 if (entry.IsDirectory || typeFlag == TarHeader.LF_DIR)
                 {
                     Directory.CreateDirectory(destination);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                    ApplyTarPermissions(destination, entry.TarHeader.Mode);
+#endif
                     continue;
                 }
 
@@ -434,6 +458,9 @@ public sealed class DataInstaller : MonoBehaviour
                     }
                 }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+                ApplyTarPermissions(destination, entry.TarHeader.Mode);
+#endif
                 fileCount++;
             }
         }
