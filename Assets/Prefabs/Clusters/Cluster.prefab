@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 4873382317202164351}
   - component: {fileID: 2595736202359337631}
   - component: {fileID: 6518301388729901748}
+  - component: {fileID: -1364129003935557116}
   m_Layer: 0
   m_Name: Cluster
   m_TagString: Untagged
@@ -83,15 +84,15 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 6de8dbe25bcbbcf429e99df5c3d79743, type: 3}
+  m_Sprite: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 10.24, y: 10.24}
+  m_Size: {x: 4.43, y: 4.43}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
-  m_WasSpriteAssigned: 1
+  m_WasSpriteAssigned: 0
   m_SpriteSortPoint: 0
 --- !u!114 &2595736202359337631
 MonoBehaviour:
@@ -122,3 +123,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FacePlayerPosition
   playerCamera: {fileID: 0}
+--- !u!114 &-1364129003935557116
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6192945478437891419}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3037a510b1db0d741a010473696e0fb9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DistanceBasedSprite
+  playerCamera: {fileID: 0}
+  closeSprite: {fileID: 21300000, guid: 8faa3aaca6ac6514893fd6cacc5346e5, type: 3}
+  midSprite: {fileID: 21300000, guid: 6de8dbe25bcbbcf429e99df5c3d79743, type: 3}
+  farSprite: {fileID: 21300000, guid: 3af0445ceeb162843abe09b71988dfd5, type: 3}
+  closeDistance: 250
+  midDistance: 500

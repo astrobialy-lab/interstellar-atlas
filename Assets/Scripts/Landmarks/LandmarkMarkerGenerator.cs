@@ -16,11 +16,16 @@ public class LandmarkMarkerGenerator : MonoBehaviour
 
     [Header("Marker Prefabs")]
     public GameObject pointMarkerPrefab;
-    public GameObject cloudMarkerPrefab;
-    public GameObject starMarkerPrefab;
-    public GameObject nebulaMarkerPrefab;
-    public GameObject clusterMarkerPrefab;
-    public GameObject associationMarkerPrefab;
+    public GameObject landmarkMarkerPrefab;
+
+    [Header("Marker Colors")]
+    public Color stellarColor = new Color32(255, 181, 46, 255);
+    public Color nebulaColor = new Color32(200, 121, 217, 255);
+    public Color structureColor = new Color32(69, 214, 176, 255);
+
+    public Color pointColor = Color.white;
+    public Color sunColor = Color.yellow;
+    public Color galacticCenterColor = Color.white;
 
     [Header("Marker Settings")]
     [Tooltip("Visible size of each marker.")]
@@ -167,10 +172,7 @@ public class LandmarkMarkerGenerator : MonoBehaviour
             marker.transform.localScale = Vector3.one * markerScale * (typeCode == "point" ? 50f : 1f);
             marker.name = $"{GetMarkerNamePrefix(typeCode)}_{record.Name}";
 
-            if (typeCode == "point")
-            {
-                ConfigurePointColor(marker, record.Name);
-            }
+            ConfigureMarkerColor(marker, record.Name, typeCode);
 
             ConfigureCollider(marker);
 
@@ -249,21 +251,133 @@ public class LandmarkMarkerGenerator : MonoBehaviour
         nameLabels.Add(labelObject.transform);
     }
 
-    private void ConfigurePointColor(GameObject marker, string objectName)
+    private void ConfigureMarkerColor(
+        GameObject marker,
+        string objectName,
+        string typeCode)
     {
-        Color color = string.Equals(
-            objectName,
-            "Sun",
-            StringComparison.OrdinalIgnoreCase)
-                ? Color.yellow
-                : Color.white;
+        Color color;
 
-        SpriteRenderer[] renderers =
-            marker.GetComponentsInChildren<SpriteRenderer>(true);
+        bool isSun = string.Equals(
+            objectName, "Sun", StringComparison.OrdinalIgnoreCase);
 
-        foreach (SpriteRenderer spriteRenderer in renderers)
+        bool isGalacticCenter =
+            objectName.IndexOf("Galactic Center",
+                StringComparison.OrdinalIgnoreCase) >= 0 ||
+            objectName.IndexOf("Galactic Centre",
+                StringComparison.OrdinalIgnoreCase) >= 0;
+
+        if (isSun)
+            color = sunColor;
+        else if (isGalacticCenter)
+            color = galacticCenterColor;
+        else
         {
-            spriteRenderer.color = color;
+            switch (typeCode)
+            {
+                case "point":
+                    color = pointColor;
+                    break;
+
+                case "star":
+                case "cluster":
+                case "association":
+                    color = stellarColor;
+                    break;
+
+                case "cloud":
+                case "nebula":
+                    color = nebulaColor;
+                    break;
+
+                case "structure":
+                    color = structureColor;
+                    break;
+
+                default:
+                    return;
+            }
+        }
+
+        // Sprite renderers
+        foreach (SpriteRenderer renderer in
+            marker.GetComponentsInChildren<SpriteRenderer>(true))
+        {
+            renderer.color = color;
+        }
+
+        // Line renderers
+        foreach (LineRenderer renderer in
+            marker.GetComponentsInChildren<LineRenderer>(true))
+        {
+            renderer.startColor = color;
+            renderer.endColor = color;
+        }
+
+        // Trail renderers
+        foreach (TrailRenderer renderer in
+            marker.GetComponentsInChildren<TrailRenderer>(true))
+        {
+            renderer.startColor = color;
+            renderer.endColor = color;
+        }
+
+        // Particle systems
+        foreach (ParticleSystem particleSystem in
+            marker.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            var main = particleSystem.main;
+            main.startColor = color;
+        }
+
+        // Mesh renderers and other material-based renderers.
+        // MaterialPropertyBlock changes the appearance without
+        // creating material instances or modifying shared materials.
+        Renderer[] renderers =
+            marker.GetComponentsInChildren<Renderer>(true);
+
+        MaterialPropertyBlock block = new MaterialPropertyBlock();
+
+        int baseColorId = Shader.PropertyToID("_BaseColor");
+        int colorId = Shader.PropertyToID("_Color");
+        int tintColorId = Shader.PropertyToID("_TintColor");
+
+        foreach (Renderer renderer in renderers)
+        {
+            Material[] materials = renderer.sharedMaterials;
+
+            for (int i = 0; i < materials.Length; i++)
+            {
+                Material material = materials[i];
+
+                if (material == null)
+                    continue;
+
+                renderer.GetPropertyBlock(block, i);
+
+                bool hasColorProperty = false;
+
+                if (material.HasProperty(baseColorId))
+                {
+                    block.SetColor(baseColorId, color);
+                    hasColorProperty = true;
+                }
+
+                if (material.HasProperty(colorId))
+                {
+                    block.SetColor(colorId, color);
+                    hasColorProperty = true;
+                }
+
+                if (material.HasProperty(tintColorId))
+                {
+                    block.SetColor(tintColorId, color);
+                    hasColorProperty = true;
+                }
+
+                if (hasColorProperty)
+                    renderer.SetPropertyBlock(block, i);
+            }
         }
     }
 
@@ -278,18 +392,14 @@ public class LandmarkMarkerGenerator : MonoBehaviour
         if (value.Contains("association"))
             return "association";
 
-        // Must come before star detection.
         if (value.Contains("cluster"))
             return "cluster";
 
-        if (value == "star" ||
-            value.Contains(" star") ||
-            value.EndsWith("star") ||
-            value.Contains("main-sequence") ||
-            value.Contains("white dwarf") ||
-            value.Contains("stellar") ||
-            value.Contains("binary"))
-            return "star";
+        // Check extended structures BEFORE star detection.
+        if (value.Contains("shell") ||
+            value.Contains("wave") ||
+            value.Contains("structure"))
+            return "structure";
 
         if (value.Contains("nebula") ||
             value.Contains("h ii") ||
@@ -300,10 +410,18 @@ public class LandmarkMarkerGenerator : MonoBehaviour
 
         if (value.Contains("cloud") ||
             value.Contains("interstellar matter") ||
-            value.Contains("interstellar") ||
-            value.Contains("shell") ||
-            value.Contains("ism structure"))
+            value.Contains("interstellar"))
             return "cloud";
+
+        // Check stars last because "interstellar" contains "stellar".
+        if (value == "star" ||
+            value.Contains(" star") ||
+            value.EndsWith("star") ||
+            value.Contains("main-sequence") ||
+            value.Contains("white dwarf") ||
+            value.Contains("stellar") ||
+            value.Contains("binary"))
+            return "star";
 
         return value;
     }
@@ -344,13 +462,19 @@ public class LandmarkMarkerGenerator : MonoBehaviour
     {
         switch (typeCode)
         {
-            case "point": return pointMarkerPrefab;
-            case "cloud": return cloudMarkerPrefab;
-            case "star": return starMarkerPrefab;
-            case "nebula": return nebulaMarkerPrefab;
-            case "cluster": return clusterMarkerPrefab;
-            case "association": return associationMarkerPrefab;
-            default: return null;
+            case "point":
+                return pointMarkerPrefab;
+
+            case "star":
+            case "cluster":
+            case "association":
+            case "cloud":
+            case "nebula":
+            case "structure":
+                return landmarkMarkerPrefab;
+
+            default:
+                return null;
         }
     }
 

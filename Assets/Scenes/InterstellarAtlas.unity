@@ -1187,7 +1187,7 @@ MonoBehaviour:
   opacity: 0.2
   targetCamera: {fileID: 330585545}
   customSpriteTexture: {fileID: 2800000, guid: 383a4b07d1e11f042b69e9098ce8b621, type: 3}
-  spriteSizeMultiplier: 1.5
+  spriteSizeMultiplier: 2
 --- !u!1 &223379401
 GameObject:
   m_ObjectHideFlags: 0
@@ -1828,123 +1828,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1aa08ab6e0800fa44ae55d278d1423e3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.ScrollRect
---- !u!1001 &257874210
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 813220531}
-    m_Modifications:
-    - target: {fileID: 3655151325245183661, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_Text
-      value: Enable Filter
-      objectReference: {fileID: 0}
-    - target: {fileID: 3976497445533347763, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_Name
-      value: FilterToggle
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_Pivot.x
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_Pivot.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_AnchorMax.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_AnchorMax.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_AnchorMin.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_AnchorMin.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 600
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 30
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
---- !u!224 &257874211 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 7928928178659784650, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-  m_PrefabInstance: {fileID: 257874210}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &257874212 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 2279255998776431089, guid: a23e7cab982cf214b81a5b0d61ae21c4, type: 3}
-  m_PrefabInstance: {fileID: 257874210}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9085046f02f69544eb97fd06b6048fe2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Toggle
 --- !u!1001 &288600612
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2578,11 +2461,13 @@ MonoBehaviour:
   landmarkBinaryDataPath: Landmarks/landmarks.bin
   markersRoot: {fileID: 2109148595}
   pointMarkerPrefab: {fileID: 6192945478437891419, guid: 00d8c185c64a32d4a9c6a7af6a0f4f26, type: 3}
-  cloudMarkerPrefab: {fileID: 6192945478437891419, guid: 4c44e384801c1427bb6174880ec72245, type: 3}
-  starMarkerPrefab: {fileID: 6192945478437891419, guid: 0c446dcf4d3007f48beeadc17619b1d8, type: 3}
-  nebulaMarkerPrefab: {fileID: 6192945478437891419, guid: 8864130be5c790645b1407ed3adc26c4, type: 3}
-  clusterMarkerPrefab: {fileID: 6192945478437891419, guid: ec5c80618217a134f8afe3fa9925e28e, type: 3}
-  associationMarkerPrefab: {fileID: 6192945478437891419, guid: 92e2f1cbd0c03b643a831323dda7ec78, type: 3}
+  landmarkMarkerPrefab: {fileID: 6192945478437891419, guid: ec5c80618217a134f8afe3fa9925e28e, type: 3}
+  stellarColor: {r: 1, g: 0.70980394, b: 0.18039216, a: 1}
+  nebulaColor: {r: 0.78431374, g: 0.4745098, b: 0.8509804, a: 1}
+  structureColor: {r: 0.27058825, g: 0.8392157, b: 0.6901961, a: 1}
+  pointColor: {r: 1, g: 1, b: 1, a: 1}
+  sunColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  galacticCenterColor: {r: 0.5377358, g: 0.5377358, b: 0.5377358, a: 1}
   markerScale: 0.3
   playerCamera: {fileID: 330585546}
   colliderSizeMultiplier: 1
@@ -3021,7 +2906,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.VerticalLayoutGroup
   m_Padding:
-    m_Left: 40
+    m_Left: 0
     m_Right: 0
     m_Top: 0
     m_Bottom: 0
@@ -4414,7 +4299,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.VerticalLayoutGroup
   m_Padding:
-    m_Left: 40
+    m_Left: 0
     m_Right: 0
     m_Top: 0
     m_Bottom: 0
@@ -5760,9 +5645,6 @@ PrefabInstance:
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 8620736955965912419, guid: 54de786d1d753bd47b95e34075782852, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 257874211}
-    - targetCorrespondingSourceObject: {fileID: 8620736955965912419, guid: 54de786d1d753bd47b95e34075782852, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 1088503705}
     - targetCorrespondingSourceObject: {fileID: 8620736955965912419, guid: 54de786d1d753bd47b95e34075782852, type: 3}
       insertIndex: -1
@@ -6459,7 +6341,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ef789cdc0f774622ab64df48ad6e20d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SplashScreen
-  splashDuration: 3
+  splashDuration: 2
 --- !u!114 &890065367
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7855,10 +7737,10 @@ MonoBehaviour:
   markersRoot: {fileID: 52352036}
   clusterMarkerPrefab: {fileID: 6192945478437891419, guid: 30882241335cffa4b89ba20c57bc3bad, type: 3}
   markerScale: 3
-  smallestMassSolar: 100
-  largestMassSolar: 10000
-  smallestMassScale: 0.65
-  largestMassScale: 2
+  smallestMassSolar: 5
+  largestMassSolar: 64856
+  smallestMassScale: 0.01
+  largestMassScale: 10
   unknownMassScale: 1
   clusterFilter: {fileID: 1069188329}
   colliderSizeMultiplier: 1
@@ -7876,7 +7758,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GaiaClusterFilter
   clusterDirectoryDataPath: Clusters/HuntReffert2024
-  filterEnabled: 0
   useMembershipProbability: 0
   minMembershipProbability: 0
   useAgeRange: 0
@@ -7943,7 +7824,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.VerticalLayoutGroup
   m_Padding:
-    m_Left: 40
+    m_Left: 0
     m_Right: 0
     m_Top: 0
     m_Bottom: 0
@@ -8560,7 +8441,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ef789cdc0f774622ab64df48ad6e20d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SplashScreen
-  splashDuration: 3
+  splashDuration: 2
 --- !u!114 &1167007162
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10804,7 +10685,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ClusterFilterMenu
   clusterFilter: {fileID: 1069188329}
-  filterEnabledToggle: {fileID: 257874212}
   membershipToggle: {fileID: 1870726801}
   membershipInput: {fileID: 671807407}
   ageToggle: {fileID: 1704876744}
@@ -11914,7 +11794,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.VerticalLayoutGroup
   m_Padding:
-    m_Left: 40
+    m_Left: 0
     m_Right: 0
     m_Top: 0
     m_Bottom: 0

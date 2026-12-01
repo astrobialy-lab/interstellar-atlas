@@ -85,18 +85,25 @@ public class ClusterMarkerGenerator : MonoBehaviour
 
     private void LoadAndGenerateMarkers()
     {
-        ClusterDatabase database;
-
         try
         {
-            // Reuse the existing database to avoid loading a second
-            // copy of the membership catalogue into memory.
-            database = clusterFilter != null
-                ? clusterFilter.Database
-                : null;
-
-            if (database == null)
+            if (clusterFilter != null)
             {
+                // Reuse the exact database instance used by ClusterFilter.
+                database = clusterFilter.Database;
+
+                if (database == null)
+                {
+                    Debug.LogError(
+                        "ClusterMarkerGenerator: ClusterFilter exists, " +
+                        "but its database has not been loaded. " +
+                        "Check the ClusterFilter loading errors.");
+                    return;
+                }
+            }
+            else
+            {
+                // Load independently only when no ClusterFilter exists.
                 database = ClusterDatabase.Load(
                     DataPath.Root,
                     clusterDataDirectory);
@@ -129,8 +136,7 @@ public class ClusterMarkerGenerator : MonoBehaviour
                 Quaternion.identity,
                 markersRoot.transform);
 
-            float massScale =
-                GetMassScaleMultiplier(record.massTot);
+            float massScale = GetMassScaleMultiplier(record.massTot);
 
             marker.transform.localScale =
                 Vector3.one * markerScale * massScale;
@@ -138,7 +144,6 @@ public class ClusterMarkerGenerator : MonoBehaviour
             marker.name = $"ClusterMarker_{record.id}";
 
             ConfigureCollider(marker);
-            ApplyAgeColor(marker, record);
             ConfigureClusterInfo(marker, record);
 
             generatedMarkers.Add(marker);
@@ -148,7 +153,7 @@ public class ClusterMarkerGenerator : MonoBehaviour
         }
 
         Debug.Log(
-            $"GaiaClusterMarkerGenerator: Created {created:N0} " +
+            $"ClusterMarkerGenerator: Created {created:N0} " +
             $"cluster markers from {database.ClusterCount:N0} records.");
     }
 
@@ -565,7 +570,6 @@ public class ClusterMarkerGenerator : MonoBehaviour
                 continue;
 
             bool visible =
-                !settings.enabled ||
                 PassesClusterFilter(
                     generatedRecords[i],
                     settings);

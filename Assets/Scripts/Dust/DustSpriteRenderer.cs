@@ -49,12 +49,11 @@ public sealed class DustSpriteRenderer : MonoBehaviour
 
     private const int ColorSchemeCount = 6;
 
-    // Six transparency levels: 0%, 20%, 40%, 60%, 80%, 100%.
+    // Opacity levels: 0%, 5%, 15%, 40%, 60%, 100%.
+    private static readonly float[] SpriteTransparencyLevels = { 0f, 0.05f, 0.15f, 0.40f, 0.60f, 1.0f };
+
     private int spriteTransparencyStepIndex = 5;
     private float spriteTransparencyMultiplier = 1.0f;
-
-    private const int SpriteTransparencyStepCount = 6;
-    private const float SpriteTransparencyMultiplierStep = 0.2f;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SpriteGpuData
@@ -417,10 +416,10 @@ public sealed class DustSpriteRenderer : MonoBehaviour
     public void CycleSpriteTransparency()
     {
         spriteTransparencyStepIndex =
-            (spriteTransparencyStepIndex + 1) % SpriteTransparencyStepCount;
+            (spriteTransparencyStepIndex + 1) % SpriteTransparencyLevels.Length;
 
         spriteTransparencyMultiplier =
-            spriteTransparencyStepIndex * SpriteTransparencyMultiplierStep;
+            SpriteTransparencyLevels[spriteTransparencyStepIndex];
 
         if (properties != null)
         {

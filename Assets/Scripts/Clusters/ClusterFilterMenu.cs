@@ -8,9 +8,6 @@ public class ClusterFilterMenu : MonoBehaviour
     [Header("Filter")]
     public ClusterFilter clusterFilter;
 
-    [Header("General")]
-    public Toggle filterEnabledToggle;
-
     [Header("Membership Probability")]
     public Toggle membershipToggle;
     public TMP_InputField membershipInput;
@@ -94,9 +91,6 @@ public class ClusterFilterMenu : MonoBehaviour
         GaiaClusterFilterSettings settings =
             clusterFilter.CreateSnapshot();
 
-        if (filterEnabledToggle != null)
-            filterEnabledToggle.isOn = settings.enabled;
-
         if (membershipToggle != null)
             membershipToggle.isOn = settings.useMembershipProbability;
 
@@ -177,10 +171,6 @@ public class ClusterFilterMenu : MonoBehaviour
 
         GaiaClusterFilterSettings settings =
             clusterFilter.CreateSnapshot();
-
-        settings.enabled =
-            filterEnabledToggle != null &&
-            filterEnabledToggle.isOn;
 
         settings.useMembershipProbability =
             membershipToggle != null &&

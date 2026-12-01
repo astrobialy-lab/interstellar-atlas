@@ -9,8 +9,6 @@ public class ClusterFilter : MonoBehaviour
     private string clusterDirectoryDataPath = "Clusters/HuntReffert2024";
 
     [Header("Filter")]
-    [SerializeField]
-    private bool filterEnabled = false;
 
     [SerializeField]
     private bool useMembershipProbability = false;
@@ -66,11 +64,6 @@ public class ClusterFilter : MonoBehaviour
     private ClusterDatabase database;
     private int lastSettingsHash;
 
-    public bool FilterEnabled
-    {
-        get { return filterEnabled; }
-    }
-
     public ClusterDatabase Database
     {
         get { return database; }
@@ -85,9 +78,6 @@ public class ClusterFilter : MonoBehaviour
     {
         return new GaiaClusterFilterSettings
         {
-            enabled =
-                filterEnabled,
-
             useMembershipProbability =
                 useMembershipProbability,
 
@@ -203,15 +193,12 @@ public class ClusterFilter : MonoBehaviour
         ulong sourceId,
         GaiaClusterFilterSettings settings)
     {
-        if (!settings.enabled)
-        {
+        // No active filters means keep every star.
+        if (!settings.HasAnyFilter)
             return true;
-        }
 
         if (database == null)
-        {
             return false;
-        }
 
         return database.StarHasMatchingCluster(
             sourceId,
@@ -224,9 +211,6 @@ public class ClusterFilter : MonoBehaviour
         unchecked
         {
             int hash = 17;
-
-            hash = hash * 31 +
-                   (filterEnabled ? 1 : 0);
 
             hash = hash * 31 +
                    (useMembershipProbability ? 1 : 0);
@@ -281,9 +265,6 @@ public class ClusterFilter : MonoBehaviour
         GaiaClusterFilterSettings settings
     )
     {
-        filterEnabled =
-            settings.enabled;
-
         useMembershipProbability =
             settings.useMembershipProbability;
 
@@ -334,8 +315,6 @@ public class ClusterFilter : MonoBehaviour
 [Serializable]
 public struct GaiaClusterFilterSettings
 {
-    public bool enabled;
-
     public bool useMembershipProbability;
     public float minMembershipProbability;
 
@@ -356,4 +335,18 @@ public struct GaiaClusterFilterSettings
 
     public bool useTypeCode;
     public byte typeCode;
+
+    public bool HasAnyFilter
+    {
+        get
+        {
+            return useMembershipProbability ||
+                   useAgeRange ||
+                   useDistanceRange ||
+                   useTotalMassRange ||
+                   requireInRj ||
+                   requireInRt ||
+                   useTypeCode;
+        }
+    }
 }

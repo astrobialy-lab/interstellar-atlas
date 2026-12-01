@@ -972,19 +972,9 @@ public class StarsLODLoader : StarBufferProvider
     private GaiaClusterFilterSettings GetCurrentFilterSettings()
     {
         if (clusterFilter == null)
-        {
             return default;
-        }
 
-        GaiaClusterFilterSettings settings =
-            clusterFilter.CreateSnapshot();
-
-        if (clusterFilter.Database == null)
-        {
-            settings.enabled = false;
-        }
-
-        return settings;
+        return clusterFilter.CreateSnapshot();
     }
 
     private StarFilterSettings GetCurrentStarFilterSettings()
@@ -1001,7 +991,7 @@ public class StarsLODLoader : StarBufferProvider
         ulong sourceId,
         GaiaClusterFilterSettings settings)
     {
-        if (!settings.enabled ||
+        if (!settings.HasAnyFilter ||
             clusterFilter == null ||
             clusterFilter.Database == null)
         {
@@ -1217,7 +1207,7 @@ public class StarsLODLoader : StarBufferProvider
             }
 
             bool useClusterFilter =
-                filterSettings.enabled &&
+                filterSettings.HasAnyFilter &&
                 clusterFilter != null &&
                 clusterFilter.Database != null;
 
