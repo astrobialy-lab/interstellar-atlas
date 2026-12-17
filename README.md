@@ -29,7 +29,6 @@ This project uses the following data:
 
 - Milky Way Background
 - Gaia DR3 Star Catalogue. For more information about its usage, read [STARS_README](Docs/STARS_README.md).
-- Hipparcos New Reduction Star Catalogue (Hipparcos-2). Used to supplement Gaia DR3 with additional stars. The catalogues are cross-matched to avoid duplicate entries. For more information, read [STARS_README](Docs/STARS_README.md).
 - Open Cluster Catalogue. For more information about its usage, read [CLUSTERS_README](Docs/CLUSTERS_README.md).
 - Three-Dimensional Dust Map
 - Molecular Cloud Landmarks

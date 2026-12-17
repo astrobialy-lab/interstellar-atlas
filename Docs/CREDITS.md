@@ -11,28 +11,11 @@
 - **Credit:** European Space Agency (ESA), Gaia mission, and Gaia Data Processing and Analysis Consortium (DPAC)
 - **Source:** [https://www.cosmos.esa.int/gaia](https://www.cosmos.esa.int/gaia)
 - **Dataset:** Gaia Data Release 3
-- **Cross-match table:** `gaiadr3.hipparcos2_best_neighbour` (Gaia DR3 Archive)
-- **Cross-match purpose:** Identifies corresponding objects between Hipparcos-2 and Gaia DR3.
 - **License:** CC BY-NC 3.0 IGO
 - **License URL:** [https://creativecommons.org/licenses/by-nc/3.0/igo/](https://creativecommons.org/licenses/by-nc/3.0/igo/)
 - **References:** Gaia Collaboration et al. (2016), Astronomy & Astrophysics, 595, A1; Gaia Collaboration et al. (2023), Astronomy & Astrophysics, 674, A1.
 
 The Gaia data license prohibits commercial use without separate authorization.
-
-### Hipparcos Star Catalogue
-
-- **Credit:** European Space Agency (ESA), Hipparcos mission; Floor van Leeuwen (new reduction).
-- **Source:** [CDS/VizieR Hipparcos New Reduction](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/311)
-- **Dataset:** Hipparcos, the New Reduction of the Raw Data (2007).
-- **Catalogue ID:** CDS/VizieR I/311.
-- **Publication:** van Leeuwen, F. (2007), *Validation of the new Hipparcos reduction*, Astronomy & Astrophysics, 474, 653–664.
-- **Article DOI:** [https://doi.org/10.1051/0004-6361:20078357](https://doi.org/10.1051/0004-6361:20078357)
-- **Catalogue description:** [https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/311](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/311)
-- **Data provider:** Centre de Données astronomiques de Strasbourg (CDS).
-- **License:** No specific dataset license confirmed. Follow the license stated in the catalogue documentation and verify redistribution rights with CDS before commercial redistribution.
-
-Suggested acknowledgement for CDS:
-"This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France (DOI: 10.26093/cds/vizier)."
 
 ### Open Cluster Catalogue
 
@@ -53,3 +36,13 @@ Suggested acknowledgement for CDS:
 - **Dataset DOI:** [https://doi.org/10.5281/zenodo.8187942](https://doi.org/10.5281/zenodo.8187942)
 - **Dataset license:** Creative Commons Attribution 4.0 International (CC BY 4.0).
 - **License URL:** [https://creativecommons.org/licenses/by/4.0/](https://creativecommons.org/licenses/by/4.0/)
+
+### Star Rendering Method
+
+- **Authors:** Simon Schneegans, Adrian Kreskowski, and Andreas Gerndt (2025).
+- **Title:** Smaller than Pixels: Rendering Millions of Stars in Real-Time.
+- **Publication:** Eurographics 2025 — Short Papers.
+- **DOI:** [https://doi.org/10.2312/egs.20251029](https://doi.org/10.2312/egs.20251029)
+- **Source:** [https://diglib.eg.org/items/fc13d662-0f6a-4a23-9ae2-d7f1ec1afc78](https://diglib.eg.org/items/fc13d662-0f6a-4a23-9ae2-d7f1ec1afc78)
+- **Contribution:** Inspiration for the GPU-based sub-pixel star rasterization method, which distributes each star's brightness across a weighted 2×2 pixel footprint to reduce aliasing and pixel popping.
+- **Implementation:** Independently implemented in Unity/URP using compute shaders and fixed-point atomic accumulation, with a custom LOD hierarchy, streaming system, and HDR/glare pipeline.

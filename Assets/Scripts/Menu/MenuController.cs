@@ -29,6 +29,9 @@ public class MenuController : MonoBehaviour
     public ClusterFilterMenu clusterFilterMenu;
     public MarkerPopup markerPopup;
 
+    [Header("Startup Controls Popup")]
+    [SerializeField] private FirstControlsPopup firstControlsPopup;
+
     [Header("Player References")]
     public VRPlayerController vrPlayerController;
     public DesktopPlayerController desktopPlayerController;
@@ -134,6 +137,13 @@ public class MenuController : MonoBehaviour
 
     private void HandleMenuKeyboardToggle()
     {
+        // Startup Controls Popup
+        if (firstControlsPopup != null && firstControlsPopup.IsOpen)
+        {
+            firstControlsPopup.ClosePopup();
+            return;
+        }
+
         // Information / Controls
         if (infoCanvas != null && infoCanvas.activeSelf)
         {
@@ -306,13 +316,54 @@ public class MenuController : MonoBehaviour
         }
     }
 
+    public void SetExternalPopupMode(bool active)
+    {
+        ClearCurrentSelection();
+
+        if (active)
+        {
+            SetPlayerControlsEnabled(false);
+            return;
+        }
+
+        // Don't enable gameplay while another menu is open.
+        if (!IsAnotherMenuOpen())
+            SetPlayerControlsEnabled(true);
+    }
+
+    private bool IsAnotherMenuOpen()
+    {
+        return menuOpen ||
+
+            (menuCanvas != null &&
+             menuCanvas.activeInHierarchy) ||
+
+            (infoCanvas != null &&
+             infoCanvas.activeInHierarchy) ||
+
+            (settingsCanvas != null &&
+             settingsCanvas.gameObject.activeInHierarchy) ||
+
+            (fastTravelMenu != null &&
+             fastTravelMenu.IsOpen()) ||
+
+            (starFilterMenu != null &&
+             starFilterMenu.IsOpen()) ||
+
+            (clusterFilterMenu != null &&
+             clusterFilterMenu.IsOpen()) ||
+
+            (markerPopup != null &&
+             markerPopup.gameObject.activeInHierarchy);
+    }
+
     public void ShowControls()
     {
         string controls = "";
 
         if (desktopPlayerController != null)
         {
-            controls += "Desktop:\n" + desktopPlayerController.GetControls();
+            controls += desktopPlayerController.GetControls();
         }
 
         if (vrPlayerController != null)
@@ -320,7 +371,7 @@ public class MenuController : MonoBehaviour
             if (!string.IsNullOrEmpty(controls))
                 controls += "\n\n";
 
-            controls += "VR:\n" + vrPlayerController.GetControls();
+            controls += vrPlayerController.GetControls();
         }
 
         OpenInfoMenu("Controls", controls);
@@ -367,22 +418,6 @@ public class MenuController : MonoBehaviour
         "License: CC BY-NC 3.0 IGO",
         "License URL: https://creativecommons.org/licenses/by-nc/3.0/igo/",
         "Commercial use requires separate authorization. See GAIA_README.md.",
-        "Cross-match table: gaiadr3.hipparcos2_best_neighbour (Gaia DR3 Archive).",
-        "Used to identify Hipparcos-2 stars with corresponding Gaia DR3 sources.",
-        "",
-
-        // Hipparcos New Reduction.
-        "HIPPARCOS STAR CATALOGUE",
-        "Catalogue: Hipparcos, the New Reduction (van Leeuwen, 2007).",
-        "Credit: ESA Hipparcos mission; new astrometric reduction by Floor van Leeuwen.",
-        "Source: CDS/VizieR I/311",
-        "Catalogue URL: https://cdsarc.cds.unistra.fr/viz-bin/cat/I/311",
-        "Publication: van Leeuwen, F. (2007). Validation of the new Hipparcos reduction.",
-        "Publication: Astronomy & Astrophysics, 474, 653–664.",
-        "Article DOI: https://doi.org/10.1051/0004-6361:20078357",
-        "VizieR acknowledgement: This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France.",
-        "VizieR DOI: https://doi.org/10.26093/cds/vizier",
-        "License: Consult the catalogue documentation and CDS terms before redistribution.",
         "",
 
         // Open cluster catalogue.
@@ -404,6 +439,18 @@ public class MenuController : MonoBehaviour
         "Dataset DOI: https://doi.org/10.5281/zenodo.8187942",
         "Dataset license: Creative Commons Attribution 4.0 International (CC BY 4.0)",
         "License URL: https://creativecommons.org/licenses/by/4.0/",
+        "",
+
+        // Star rendering method.
+        "STAR RENDERING METHOD",
+        "Schneegans, S., Kreskowski, A. & Gerndt, A. (2025).",
+        "Title: Smaller than Pixels: Rendering Millions of Stars in Real-Time.",
+        "Publication: Eurographics 2025 – Short Papers.",
+        "DOI: https://doi.org/10.2312/egs.20251029",
+        "Source: https://diglib.eg.org/items/fc13d662-0f6a-4a23-9ae2-d7f1ec1afc78",
+        "Contribution: Inspiration for the GPU-based sub-pixel star rasterization approach, distributing star brightness across neighbouring pixels to reduce pixel popping and aliasing.",
+        "Implementation: Independently implemented in Unity/URP using GPU compute shaders and fixed-point atomic accumulation, with a custom LOD hierarchy, octree streaming, and HDR/glare pipeline.",
+        "This project is not an official implementation of the paper or CosmoScout VR.",
         "",
     });
 
@@ -434,6 +481,9 @@ public class MenuController : MonoBehaviour
             infoBodyText.text = body;
 
         infoCanvas.SetActive(true);
+
+        SetPlayerControlsEnabled(false);
+
         Canvas.ForceUpdateCanvases();
     }
 

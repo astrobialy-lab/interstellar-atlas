@@ -20,18 +20,14 @@ public class VRPlayerController : MonoBehaviour
     private float smoothedLookPitch = 0f;
     private float virtualPitch = 0f;
 
-    [Header("Roll")]
-    public float rollSpeed = 20f;
-
     [Header("Stars")]
-    public StarFilter starFilter;
     public StarsLODLoader starsLodLoader;
-
-    private static readonly int[] StarDisplayModes = { 6, 4, 2, -1, -1 };
-    private int starDisplayModePosition = 0;
 
     [Header("Stars LOD Debug")]
     public StarsLODNodesVisualizer starsLODNodesVisualizer;
+
+    [Header("Menu")]
+    public MenuController menuController;
 
     [Header("Movement")]
     public float moveSpeed = 1.25f;
@@ -46,6 +42,7 @@ public class VRPlayerController : MonoBehaviour
     public float selectionRayDistance = 500.0f;
     public LayerMask landmarkLayerMask = ~0;
     public LineRenderer rightRayLine;
+
 
     [Header("Landmark Mode Ray")]
     [SerializeField] private CurveVisualController rightCurveVisual;
@@ -63,6 +60,7 @@ public class VRPlayerController : MonoBehaviour
 
     private bool previousLeftX = false;
     private bool previousLeftY = false;
+    private bool previousLeftStickClick = false;
     private bool previousRightA = false;
     private bool previousRightB = false;
     private bool previousLeftTrigger = false;
@@ -128,36 +126,14 @@ public class VRPlayerController : MonoBehaviour
         if (dustSpriteRenderer == null)
             dustSpriteRenderer = FindAnyObjectByType<DustSpriteRenderer>();
 
-        if (starFilter == null)
-            starFilter = FindAnyObjectByType<StarFilter>();
-
         if (starsLodLoader == null)
             starsLodLoader = FindAnyObjectByType<StarsLODLoader>();
 
         if (starsLODNodesVisualizer == null)
-            starsLODNodesVisualizer =
-                FindAnyObjectByType<StarsLODNodesVisualizer>();
+            starsLODNodesVisualizer = FindAnyObjectByType<StarsLODNodesVisualizer>();
 
-        // Start in the default mode: LOD layer 6.
-        starDisplayModePosition = 0;
-
-        if (starsLodLoader != null)
-        {
-            starsLodLoader.SetLayerIndex(6);
-        }
-        else
-        {
-            Debug.LogWarning("VRPlayerController: StarsLODLoader not found.");
-        }
-
-        if (starFilter != null)
-        {
-            starFilter.SetDisplayVisibility(true, false);
-        }
-        else
-        {
-            Debug.LogWarning("VRPlayerController: GaiaStarFilter not found.");
-        }
+        if (menuController == null)
+            menuController = FindAnyObjectByType<MenuController>();
 
         rayModeInitialized = true;
         SetRightLandmarkRayMode(landmarksModeActive);
@@ -238,8 +214,6 @@ public class VRPlayerController : MonoBehaviour
                 pitchDelta);
         }
 
-        HandleRoll(leftHand, rightHand);
-
         // Left stick movement follows the headset's direction.
         Transform movementReference =
             headsetCamera != null ? headsetCamera : transform;
@@ -259,6 +233,7 @@ public class VRPlayerController : MonoBehaviour
         HandleSpeedControls(leftHand);
         HandleDustRenderingControls(leftHand);
         HandleRightTriggerGestures(rightHand);
+        HandleControls(leftHand);
     }
 
     private void LateUpdate()
@@ -337,87 +312,13 @@ public class VRPlayerController : MonoBehaviour
         // Cycle once per press, not continuously while holding.
         if (rightGripPressed && !previousRightGrip)
         {
-            CycleStarDisplayMode();
+            if (starsLodLoader != null)
+            {
+                starsLodLoader.CycleStarDisplayMode();
+            }
         }
 
         previousRightGrip = rightGripPressed;
-    }
-
-    private void CycleStarDisplayMode()
-    {
-        int nextPosition =
-            (starDisplayModePosition + 1) % StarDisplayModes.Length;
-
-        int nextMode = StarDisplayModes[nextPosition];
-
-        bool showStars = nextMode != -1;
-        bool showClusters = nextPosition == 4;
-
-        if (starFilter == null)
-        {
-            Debug.LogWarning("VRPlayerController: GaiaStarFilter not found.");
-            return;
-        }
-
-        // Only select a real LOD layer.
-        if (showStars)
-        {
-            if (starsLodLoader == null)
-            {
-                Debug.LogWarning("VRPlayerController: StarsLODLoader not found.");
-                return;
-            }
-
-            if (!starsLodLoader.SetLayerIndex(nextMode))
-            {
-                Debug.LogWarning(
-                    $"VRPlayerController: Could not select LOD layer {nextMode}."
-                );
-                return;
-            }
-        }
-
-        starFilter.SetDisplayVisibility(
-            showStars,
-            showClusters
-        );
-
-        starDisplayModePosition = nextPosition;
-
-        if (showStars)
-            Debug.Log($"Star display: LOD layer {nextMode}");
-        else if (showClusters)
-            Debug.Log("Star display: clusters only");
-        else
-            Debug.Log("Star display: no stars, no clusters");
-    }
-
-    private void HandleRoll(InputDevice leftHand, InputDevice rightHand)
-    {
-        bool leftStickPressed = false;
-        bool rightStickPressed = false;
-
-        leftHand.TryGetFeatureValue(
-            CommonUsages.primary2DAxisClick,
-            out leftStickPressed);
-
-        rightHand.TryGetFeatureValue(
-            CommonUsages.primary2DAxisClick,
-            out rightStickPressed);
-
-        // Left stick = counter-clockwise.
-        // Right stick = clockwise.
-        float rollDirection =
-            (leftStickPressed ? 1f : 0f) -
-            (rightStickPressed ? 1f : 0f);
-
-        if (rollDirection == 0f || headsetCamera == null)
-            return;
-
-        transform.RotateAround(
-            headsetCamera.position,
-            headsetCamera.forward,
-            rollDirection * rollSpeed * Time.deltaTime);
     }
 
     private void HandleVerticalMovement(InputDevice rightHand)
@@ -465,6 +366,24 @@ public class VRPlayerController : MonoBehaviour
 
         previousLeftX = leftX;
         previousLeftY = leftY;
+    }
+
+    private void HandleControls(InputDevice leftHand)
+    {
+        bool leftStickPressed = false;
+
+        leftHand.TryGetFeatureValue(
+            CommonUsages.primary2DAxisClick,
+            out leftStickPressed);
+
+        // Detect a new press, not a held stick.
+        if (leftStickPressed && !previousLeftStickClick)
+        {
+            if (menuController != null)
+                menuController.ShowControls();
+        }
+
+        previousLeftStickClick = leftStickPressed;
     }
 
     private void HandleDustRenderingControls(InputDevice leftHand)
@@ -594,16 +513,30 @@ public class VRPlayerController : MonoBehaviour
     {
         return string.Join("\n", new string[]
         {
-        "Left Stick: move / strafe",
-        "Right Stick: look around",
-        "Left / Right Stick press: roll counter-clockwise / clockwise",
-        "Y / X: speed increase / decrease",
-        "B / A: move up / down relative to viewing direction",
-        "Left Trigger: next dust color scheme",
-        "Left Grip: cycle dust sprite transparency",
-        "Right Trigger single-click / double-click: Select landmark / Display landmarks and orientation",
-        "Right Grip: cycle star display (level: 6 / 4 / 2 / none / clusters only)",
-        "Left Menu Button: open menu / close any menu"
+        "CONTROLS MENU",
+        "Display controls: Press Left Stick",
+
+        "",
+        "MOVEMENT",
+        "Move / strafe: Left Stick",
+        "Look around: Right Stick",
+        "Move up / down relative to viewing direction: B / A",
+        "Increase / decrease movement speed: Y / X",
+
+        "",
+        "VISUALIZATION",
+        "Cycle star display (level: 10 / 7 / 4 / 2 / none / clusters only): Right Grip",
+        "Show / hide landmarks and orientation (double-click): Right Trigger",
+        "Cycle dust sprite transparency: Left Grip",
+        "Change dust color scheme: Left Trigger",
+
+        "",
+        "INTERACTION",
+        "Select landmark or cluster (single-click): Right Trigger",
+
+        "",
+        "MENU",
+        "Open menu / close current menu: Left Menu Button",
         });
     }
 }

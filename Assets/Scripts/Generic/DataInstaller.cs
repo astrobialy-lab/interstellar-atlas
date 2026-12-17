@@ -104,10 +104,38 @@ public sealed class DataInstaller : MonoBehaviour
         if (IsAlreadyInstalled(dataDirectory, completionMarker, manifest))
         {
             Debug.Log("[DataInstaller] Dataset is already installed: " + manifest.transfer_id);
+
             if (ShouldDeleteArchivesAfterExtraction)
                 DeleteDownloadedArchives(obbDirectory, manifest);
 
             LoadMainScene();
+            yield break;
+        }
+
+        // Existing installation does not match the manifest.
+        // Delete the previous dataset before installing the new one.
+        try
+        {
+            Debug.LogWarning("[DataInstaller] Installation mismatch. Removing previous Data directory.");
+
+            if (Directory.Exists(dataDirectory))
+                Directory.Delete(dataDirectory, true);
+
+            // Also remove an old backup so InstallData cannot restore it.
+            string backupDirectory = Path.Combine(installRoot, BackupDirectoryName);
+
+            if (Directory.Exists(backupDirectory))
+                Directory.Delete(backupDirectory, true);
+
+            // Remove the old completion marker.
+            if (File.Exists(completionMarker))
+                File.Delete(completionMarker);
+
+            Debug.Log("[DataInstaller] Previous installation removed.");
+        }
+        catch (Exception exception)
+        {
+            Fail("Could not remove previous installation.\n" + exception);
             yield break;
         }
 

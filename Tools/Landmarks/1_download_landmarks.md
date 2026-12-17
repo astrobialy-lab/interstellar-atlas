@@ -115,19 +115,19 @@ Research exactly these landmarks. Preserve their names and do not add unrelated 
 
 **Open and embedded star clusters**
 
-Alpha Persei Cluster (Melotte 20), Butterfly Cluster (M6), Coma Berenices Cluster (Melotte 111), Hyades Cluster, IC 2391, IC 2602 (Southern Pleiades), IC 348, IC 4665, M34 (NGC 1039), M35 (NGC 2168), M38 (NGC 1912), M39 (NGC 7092), M44 (Praesepe / Beehive Cluster), M67 (NGC 2682), NGC 1333, NGC 1502, NGC 1980, NGC 2232, NGC 2264 (Christmas Tree Cluster), NGC 2451, NGC 2516, NGC 2547, NGC 3532 (Wishing Well Cluster), NGC 6633, NGC 752, Pleiades (M45), Ptolemy's Cluster (M7).
+Alpha Persei Cluster, Hyades, Butterfly Cluster, Ptolemy's Cluster, Beehive Cluster, NGC 1333, Christmas Tree Cluster, Pleiades.
 
 **Nebulae and supernova remnants**
 
-Barnard's Loop, California Nebula (NGC 1499), Cat's Eye Nebula (NGC 6543), Cave Nebula (Sh2-155), Coalsack Nebula, Cocoon Nebula (IC 5146), Dumbbell Nebula (M27), Elephant Trunk Nebula (IC 1396), Flaming Star Nebula (IC 405), Gum Nebula, Helix Nebula (NGC 7293), Horsehead Nebula (Barnard 33) & Flame Nebula, Iris Nebula (NGC 7023), M78 Reflection Nebula, North America Nebula (NGC 7000), NGC 2023 Reflection Nebula, Orion Nebula (M42) / Trapezium Cluster, Owl Nebula (M97), Pelican Nebula (IC 5070), Pipe Nebula, Ring Nebula (M57), Running Man Nebula (NGC 1977), Sh2-216 Planetary Nebula, Skull Nebula (NGC 246), Spaghetti Nebula (Simeis 147), Veil Nebula (Cygnus Loop), Vela Supernova Remnant, Witch Head Nebula (IC 2118).
+Barnard's Loop, California Nebula, Coalsack Nebula, Horsehead Nebula, North America Nebula, Orion Nebula, Veil Nebula, Vela Supernova Remnant.
 
 **Molecular clouds, associations and ISM structures**
 
-Aquila Rift, Barnard 68 Dark Cloud, Cepheus Flare, Cepheus OB2 Association, Chamaeleon Clouds, Corona Australis Cloud, Lambda Orionis Ring, Local Bubble / Local Chimney, Lupus Molecular Clouds, Lynds 1622 (Boogeyman Nebula), MBM 12 Molecular Cloud, Monoceros R2 Molecular Cloud, Musca Molecular Cloud, Orion A Molecular Cloud, Orion B Molecular Cloud, Orion OB1 Association, Perseus Molecular Cloud, Perseus OB2 Association, Rho Ophiuchi Cloud Complex, Scorpius-Centaurus OB Association, Serpens Molecular Cloud, Taurus Molecular Cloud, Taurus-Auriga Association, Vela Molecular Ridge, Vela OB2 Association, Polaris Flare, Vela C, Upper Scorpius Association, Upper Centaurus-Lupus Association, Lower Centaurus-Crux Association, Per-Tau Shell, Tau Ring, Radcliffe Wave.
+Lambda Orionis Ring, Local Bubble, Orion A, Orion B, Perseus, Rho Ophiuchi, Scorpius-Centaurus Association, Taurus, Per-Tau Shell, Tau Ring, Radcliffe Wave.
 
 **Stars**
 
-ζ Ophiuchi, HD 147889, ε Persei, λ Orionis A (Meissa), θ¹ Orionis C.
+Zeta Ophiuchi, Meissa.
 
 **Reference points**
 

@@ -52,8 +52,8 @@ public sealed class DustSpriteRenderer : MonoBehaviour
     // Opacity levels: 0%, 5%, 15%, 40%, 60%, 100%.
     private static readonly float[] SpriteTransparencyLevels = { 0f, 0.05f, 0.15f, 0.40f, 0.60f, 1.0f };
 
-    private int spriteTransparencyStepIndex = 5;
-    private float spriteTransparencyMultiplier = 1.0f;
+    private int spriteTransparencyStepIndex = 2;
+    private float spriteTransparencyMultiplier = 0.15f;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SpriteGpuData

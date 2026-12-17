@@ -20,27 +20,22 @@ public class DesktopPlayerController : MonoBehaviour
     [Header("Landmarks")]
     public LandmarkMarkerGenerator landmarkMarkerGenerator;
     public MarkerPopup markerPopup;
-    public float selectionRayDistance = 50.0f;
-    public LayerMask landmarkLayerMask = ~0;
+    public float selectionRayDistance = 500.0f;
 
     [Header("Orientation")]
     public GameObject orientation;
 
-    [Header("Star Display")]
-    public StarFilter starFilter;
-
-    [Header("Stars LOD")]
+    [Header("Stars")]
     public StarsLODLoader starsLodLoader;
-
-    private static readonly int[] StarDisplayModes = { 6, 4, 2, -1, -1 };
-
-    private int starDisplayModePosition = 0;
 
     [Header("Stars LOD Debug")]
     public StarsLODNodesVisualizer starsLODNodesVisualizer;
 
     [Header("Dust Rendering")]
     public DustSpriteRenderer dustSpriteRenderer;
+
+    [Header("Menu")]
+    [SerializeField] private MenuController menuController;
 
     // Camera pitch and roll are stored independently.
     private float cameraPitch = 0f;
@@ -58,11 +53,6 @@ public class DesktopPlayerController : MonoBehaviour
         {
             Destroy(this);
             return;
-        }
-
-        if (starFilter == null)
-        {
-            starFilter = FindAnyObjectByType<StarFilter>();
         }
 
         if (starsLodLoader == null)
@@ -86,17 +76,9 @@ public class DesktopPlayerController : MonoBehaviour
                 FindAnyObjectByType<StarsLODNodesVisualizer>();
         }
 
-        // Start in the default display mode: layer 6
-        starDisplayModePosition = 0;
-
-        if (starFilter != null)
+        if (menuController == null)
         {
-            starFilter.SetDisplayVisibility(true, false);
-        }
-
-        if (starsLodLoader != null)
-        {
-            starsLodLoader.SetLayerIndex(6);
+            menuController = FindAnyObjectByType<MenuController>();
         }
 
         Cursor.lockState = CursorLockMode.Locked;
@@ -319,6 +301,15 @@ public class DesktopPlayerController : MonoBehaviour
             );
         }
 
+        // C = display controls
+        if (Keyboard.current.cKey.wasPressedThisFrame)
+        {
+            if (menuController != null)
+            {
+                menuController.ShowControls();
+            }
+        }
+
         // 3 = cycle dust sprite transparency
         if (Keyboard.current.digit3Key.wasPressedThisFrame)
         {
@@ -340,7 +331,10 @@ public class DesktopPlayerController : MonoBehaviour
         // 5 = cycle star LOD modes and clusters-only mode
         if (Keyboard.current.digit5Key.wasPressedThisFrame)
         {
-            CycleStarDisplayMode();
+            if (starsLodLoader != null)
+            {
+                starsLodLoader.CycleStarDisplayMode();
+            }
         }
 
         // 6 = toggle landmark markers and Orientation
@@ -373,55 +367,6 @@ public class DesktopPlayerController : MonoBehaviour
                 starsLODNodesVisualizer.RefreshBounds();
             }
         }
-    }
-
-    private void CycleStarDisplayMode()
-    {
-        int nextPosition =
-            (starDisplayModePosition + 1) % StarDisplayModes.Length;
-
-        int nextMode = StarDisplayModes[nextPosition];
-
-        bool showStars = nextMode != -1;
-        bool showClusters = nextPosition == 4;
-
-        if (starFilter == null)
-        {
-            Debug.LogWarning("DesktopPlayerController: GaiaStarFilter not found.");
-            return;
-        }
-
-        // Only select a real LOD layer.
-        if (showStars)
-        {
-            if (starsLodLoader == null)
-            {
-                Debug.LogWarning("DesktopPlayerController: StarsLODLoader not found.");
-                return;
-            }
-
-            if (!starsLodLoader.SetLayerIndex(nextMode))
-            {
-                Debug.LogWarning(
-                    $"DesktopPlayerController: Could not select LOD layer {nextMode}."
-                );
-                return;
-            }
-        }
-
-        starFilter.SetDisplayVisibility(
-            showStars,
-            showClusters
-        );
-
-        starDisplayModePosition = nextPosition;
-
-        if (showStars)
-            Debug.Log($"Star display: LOD layer {nextMode}");
-        else if (showClusters)
-            Debug.Log("Star display: clusters only");
-        else
-            Debug.Log("Star display: no stars, no clusters");
     }
 
     private void TrySelectLandmark()
@@ -478,19 +423,36 @@ public class DesktopPlayerController : MonoBehaviour
     {
         return string.Join("\n", new string[]
         {
-        "W / S: forward / backward",
-        "A / D: strafe left / right",
-        "Space / Shift: move up / down",
-        "Mouse / Arrow keys: look around",
-        "Q / E: roll",
-        "= / -: increase / decrease speed",
-        "3: cycle dust sprite transparency",
-        "4: next dust color scheme",
-        "5: cycle star display (level: 6 / 4 / 2 / none / clusters only)",
-        "6: show / hide landmarks and orientation",
-        "7: select landmark",
-        "8: toggle Stars LOD node bounds",
-        "Escape / M: release mouse / open or close menu"
+        "CONTROLS MENU",
+        "Display controls: C",
+
+        "",
+        "MOVEMENT",
+        "Move forward / backward: W / S",
+        "Strafe left / right: A / D",
+        "Move up / down: Space / Shift",
+        "Look around: Mouse / Arrow keys",
+        "Roll: Q / E",
+        "Increase / decrease movement speed: = / -",
+
+        "",
+        "VISUALIZATION",
+        "Cycle star display (level: 10 / 7 / 4 / 2 / none / clusters only): 5",
+        "Show / hide landmarks and orientation: 6",
+        "Cycle dust sprite transparency: 3",
+        "Change dust color scheme: 4",
+
+        "",
+        "INTERACTION",
+        "Select landmark or cluster: 7",
+
+        "",
+        "ADVANCED",
+        "Toggle Stars LOD node bounds: 8",
+
+        "",
+        "MENU",
+        "Open / close menu: Escape",
         });
     }
 }

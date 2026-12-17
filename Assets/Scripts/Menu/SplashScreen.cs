@@ -12,7 +12,7 @@ public class SplashScreen : MonoBehaviour
 
     IEnumerator SplashRoutine()
     {
-        yield return new WaitForSeconds(splashDuration);
+        yield return new WaitForSecondsRealtime(splashDuration);
         Destroy(gameObject);
     }
 }

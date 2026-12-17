@@ -90,29 +90,59 @@ public class GalacticStructureVisualizer : MonoBehaviour
     [Tooltip("Published semiminor axis (Bialy et al. 2021), in parsecs.")]
     [Min(0.1f)] public float tauRingSemiMinorAxisPc = 26f;
 
-    [Header("Radcliffe Wave")]
+    [Header("Radcliffe Wave — 2024 Model")]
+
     public bool showRadcliffeWave = true;
     public Color radcliffeColor = new Color(1f, 0.27f, 0.22f, 1f);
-    [Min(0.01f)] public float radcliffeLineWidthPc = 0.65f;
-    [Range(64, 2048)] public int radcliffeSamples = 512;
 
-    [Tooltip("Alves et al. (2020) best-fit quadratic centerline anchor 0, heliocentric Galactic XYZ in pc.")]
-    public Vector3 radcliffeAnchor0 = new Vector3(-910f, -860f, -30f);
-    [Tooltip("Alves et al. (2020) best-fit quadratic centerline anchor 1, heliocentric Galactic XYZ in pc.")]
-    public Vector3 radcliffeAnchor1 = new Vector3(-270f, -20f, -10f);
-    [Tooltip("Alves et al. (2020) best-fit quadratic centerline anchor 2, heliocentric Galactic XYZ in pc.")]
-    public Vector3 radcliffeAnchor2 = new Vector3(290f, 1400f, 30f);
+    [Min(0.01f)]
+    public float radcliffeLineWidthPc = 0.65f;
 
-    [Tooltip("Published median amplitude A (Alves et al. 2020), in pc.")]
-    [Min(0f)] public float radcliffeAmplitudePc = 160f;
-    [Tooltip("Published median period P (Alves et al. 2020), in pc.")]
-    [Min(1f)] public float radcliffePeriodPc = 3560f;
-    [Tooltip("Published median phase phi (Alves et al. 2020), in radians.")]
-    public float radcliffePhaseRadians = 2.89f;
-    [Tooltip("Published median period-decay parameter gamma (Alves et al. 2020). Must be positive.")]
-    [Min(0.001f)] public float radcliffeGamma = 0.50f;
-    [Tooltip("Published median amplitude-damping parameter delta (Alves et al. 2020). Must be non-negative.")]
-    [Min(0.001f)] public float radcliffeDelta = 6.68f;
+    [Range(64, 2048)]
+    public int radcliffeSamples = 1024;
+
+    // -------------------------------------------------------------------------
+    // 2024 best-fit quadratic baseline (heliocentric Galactic XY, in parsecs)
+    // -------------------------------------------------------------------------
+
+    [Tooltip("2024 best-fit anchor 0: Galactic X, Y. Z is ignored.")]
+    public Vector3 radcliffeAnchor0 =
+        new Vector3(-852.99f, -807.94f, 0f);
+
+    [Tooltip("2024 best-fit anchor 1: Galactic X, Y. Z is ignored.")]
+    public Vector3 radcliffeAnchor1 =
+        new Vector3(-275.13f, 30.48f, 0f);
+
+    [Tooltip("2024 best-fit anchor 2: Galactic X, Y. Z is ignored.")]
+    public Vector3 radcliffeAnchor2 =
+        new Vector3(293.84f, 1387.37f, 0f);
+
+    // -------------------------------------------------------------------------
+    // 2024 wave parameters
+    // -------------------------------------------------------------------------
+
+    [Tooltip("A: Maximum amplitude, in parsecs.")]
+    [Min(0f)]
+    public float radcliffeAmplitudePc = 218.64f;
+
+    [Tooltip("p: Initial wavelength parameter, in parsecs.")]
+    [Min(1f)]
+    public float radcliffePeriodPc = 4779.9f;
+
+    [Tooltip("phi: Wave phase, in radians.")]
+    public float radcliffePhaseRadians = -0.15f;
+
+    [Tooltip("gamma: Wavelength decay parameter.")]
+    [Min(0.001f)]
+    public float radcliffeGamma = 1.46f;
+
+    [Tooltip("delta: Lorentzian amplitude envelope width, in parsecs.")]
+    [Min(0.001f)]
+    public float radcliffeDelta = 740.01f;
+
+    [Tooltip("s0: Position of maximum amplitude along the Wave, in parsecs.")]
+    [Min(0f)]
+    public float radcliffeS0Pc = 544.99f;
 
     private const float PerTauCenterGalX = -190f;
     private const float PerTauCenterGalY = 65f;
@@ -452,55 +482,137 @@ public class GalacticStructureVisualizer : MonoBehaviour
             return;
 
         int sampleCount = Mathf.Max(64, radcliffeSamples);
+
         List<Vector3> points = new List<Vector3>(sampleCount + 1);
 
-        float dMax = Vector3.Distance(radcliffeAnchor0, radcliffeAnchor2);
-        if (dMax <= 0.001f)
-        {
-            Debug.LogWarning("Radcliffe Wave anchors 0 and 2 must not be identical.", this);
-            return;
-        }
+        // 2024 best-fit parameters.
+        float A = Mathf.Max(0f, radcliffeAmplitudePc);
+        float p = Mathf.Max(1f, radcliffePeriodPc);
+        float gamma = Mathf.Max(0.001f, radcliffeGamma);
+        float delta = Mathf.Max(0.001f, radcliffeDelta);
+        float s0 = radcliffeS0Pc;
+        float phi = radcliffePhaseRadians;
 
-        float safePeriod = Mathf.Max(1f, radcliffePeriodPc);
-        float safeGamma = Mathf.Max(0.001f, radcliffeGamma);
+        // Distance along the Galactic XY baseline.
+        // s = 0 at the first anchor (near Canis Major OB1).
+        float s = 0f;
+
+        Vector2 previousXY = Vector2.zero;
+
         Vector3 labelPointGalactic = Vector3.zero;
 
         for (int i = 0; i <= sampleCount; i++)
         {
             float t = i / (float)sampleCount;
-            Vector3 centerPoint = QuadraticBezier(radcliffeAnchor0, radcliffeAnchor1, radcliffeAnchor2, t);
 
-            // Alves et al. (2020): d(t) is the Euclidean distance from the start
-            // anchor to the point along the quadratic centerline.
-            float distancePc = Vector3.Distance(radcliffeAnchor0, centerPoint);
-            float distanceKpc = distancePc / 1000f;
+            // -------------------------------------------------------------
+            // 1. Calculate the quadratic XY baseline.
+            // -------------------------------------------------------------
 
-            // Alves et al. (2020), Eq. 1: damped sinusoidal displacement relative
-            // to the Galactic XY plane:
-            // dz = A * exp[-delta * (d/kpc)^2] *
-            //      sin[(2*pi*d/P) * (1 + (d/dMax)*gamma) + phi].
-            float amplitude = radcliffeAmplitudePc * Mathf.Exp(
-                -radcliffeDelta * distanceKpc * distanceKpc
+            Vector3 point = QuadraticBezier(
+                radcliffeAnchor0,
+                radcliffeAnchor1,
+                radcliffeAnchor2,
+                t
             );
 
-            float periodFactor = 1f + ((distancePc / dMax) * safeGamma);
-            float phase = (2f * Mathf.PI * distancePc / safePeriod) * periodFactor +
-                          radcliffePhaseRadians;
-            float verticalDisplacement = amplitude * Mathf.Sin(phase);
+            // The 2024 model defines its baseline in the Galactic XY plane.
+            point.z = 0f;
 
-            centerPoint.z += verticalDisplacement;
-            points.Add(GalacticToUnity(centerPoint));
+            Vector2 currentXY = new Vector2(point.x, point.y);
+
+            // -------------------------------------------------------------
+            // 2. Calculate cumulative distance along the baseline.
+            // -------------------------------------------------------------
+
+            if (i > 0)
+            {
+                s += Vector2.Distance(previousXY, currentXY);
+            }
+
+            previousXY = currentXY;
+
+            // -------------------------------------------------------------
+            // 3. Calculate the changing phase (2024 Equation 6).
+            //
+            // Lambda(s) = s / (p - gamma * s)
+            // -------------------------------------------------------------
+
+            float denominator = p - gamma * s;
+
+            if (denominator <= 0f)
+            {
+                Debug.LogError(
+                    "Radcliffe Wave: p - gamma*s became zero or negative. " +
+                    "Check the model parameters and anchor points.",
+                    this
+                );
+
+                return;
+            }
+
+            float lambda = s / denominator;
+
+            // -------------------------------------------------------------
+            // 4. Calculate the Lorentzian amplitude envelope (Equation 9).
+            //
+            // zeta(s) = -A / (1 + ((s-s0)/delta)^2)
+            // -------------------------------------------------------------
+
+            float envelopeOffset = (s - s0) / delta;
+
+            float zeta = -A / (
+                1f + envelopeOffset * envelopeOffset
+            );
+
+            // -------------------------------------------------------------
+            // 5. Calculate vertical displacement.
+            //
+            // Equation 4 with:
+            // B = 1 (traveling wave)
+            // omega0*t = 0 (present-day model)
+            //
+            // z(s) = zeta(s) * sin(2*pi*Lambda(s) + phi)
+            // -------------------------------------------------------------
+
+            float phase = 2f * Mathf.PI * lambda + phi;
+
+            point.z = zeta * Mathf.Sin(phase);
+
+            // -------------------------------------------------------------
+            // 6. Convert Galactic XYZ to Unity XYZ.
+            // -------------------------------------------------------------
+
+            points.Add(GalacticToUnity(point));
 
             if (i == sampleCount / 2)
-                labelPointGalactic = centerPoint;
+                labelPointGalactic = point;
         }
 
-        CreateLine("Radcliffe Wave Spine (Alves et al. 2020 fit)", points,
-            radcliffeLineWidthPc, radcliffeMaterial, radcliffeRoot, false);
+        // -------------------------------------------------------------
+        // 7. Draw the Radcliffe Wave.
+        // -------------------------------------------------------------
 
-        labelPointGalactic += Vector3.forward * labelOffsetAboveStructurePc;
-        CreateStructureLabel("Radcliffe Wave", radcliffeLabelText, radcliffeColor,
-            GalacticToUnity(labelPointGalactic), radcliffeRoot);
+        CreateLine(
+            "Radcliffe Wave Spine (Konietzka et al. 2024)",
+            points,
+            radcliffeLineWidthPc,
+            radcliffeMaterial,
+            radcliffeRoot,
+            false
+        );
+
+        // Galactic +Z is Unity +Y in our coordinate convention.
+        labelPointGalactic +=
+            Vector3.forward * labelOffsetAboveStructurePc;
+
+        CreateStructureLabel(
+            "Radcliffe Wave",
+            radcliffeLabelText,
+            radcliffeColor,
+            GalacticToUnity(labelPointGalactic),
+            radcliffeRoot
+        );
     }
 
     private TextMeshPro CreateStructureLabel(

@@ -8,6 +8,18 @@ using UnityEngine;
 public class StarsLODLoader : StarBufferProvider
 {
     // ========================================================
+    // LOD LEVELS
+    // ========================================================
+    [Header("Star Display Modes")]
+
+    [SerializeField]
+    private int[] starDisplayModes = { 10, 7, 4, 2, -1, -1 };
+
+    [SerializeField]
+    [Min(0)]
+    private int starDisplayModePosition = 1;
+
+    // ========================================================
     // LOD DATA
     // ========================================================
 
@@ -16,10 +28,6 @@ public class StarsLODLoader : StarBufferProvider
     [SerializeField]
     private string metadataDirectoryDataPath = "Stars/lod";
 
-    [SerializeField]
-    [Min(0)]
-    [Tooltip("0 selects the first layer, 1 the second, and so on. " +
-         "The available layers are read from manifest.json.")]
     private int layerIndex = 0;
 
     [SerializeField]
@@ -275,6 +283,18 @@ public class StarsLODLoader : StarBufferProvider
                 FindAnyObjectByType<StarFilter>();
         }
 
+        layerIndex = starDisplayModes[starDisplayModePosition];
+
+        activeFilterRevision = 0;
+
+        lastStreamPosition =
+            targetCamera.transform.position;
+
+        lastStreamRotation =
+            targetCamera.transform.rotation;
+
+        InitializeStarDisplayMode();
+
         observedClusterFilterRevision =
             clusterFilter != null
                 ? clusterFilter.Revision
@@ -284,14 +304,6 @@ public class StarsLODLoader : StarBufferProvider
             starFilter != null
                 ? starFilter.Revision
                 : 0;
-
-        activeFilterRevision = 0;
-
-        lastStreamPosition =
-            targetCamera.transform.position;
-
-        lastStreamRotation =
-            targetCamera.transform.rotation;
 
         UpdateStreaming();
     }
@@ -1971,4 +1983,82 @@ public class StarsLODLoader : StarBufferProvider
 
         UpdateStreaming();
     }
+
+    private void InitializeStarDisplayMode()
+    {
+        if (starDisplayModes == null || starDisplayModes.Length == 0)
+        {
+            Debug.LogError("StarsLODLoader: No display modes configured.");
+            return;
+        }
+
+        starDisplayModePosition = Mathf.Clamp(
+            starDisplayModePosition,
+            0,
+            starDisplayModes.Length - 1
+        );
+
+        int initialMode = starDisplayModes[starDisplayModePosition];
+
+        bool showStars = initialMode != -1;
+        bool showClusters =
+            !showStars && starDisplayModePosition == starDisplayModes.Length - 1;
+
+        if (starFilter == null)
+        {
+            Debug.LogError("StarsLODLoader: StarFilter not found.");
+            return;
+        }
+
+        starFilter.SetDisplayVisibility(showStars, showClusters);
+
+        if (showStars && !SetLayerIndex(initialMode))
+        {
+            starFilter.SetDisplayVisibility(false, false);
+            Debug.LogError($"StarsLODLoader: Failed to initialize layer {initialMode}.");
+        }
+    }
+
+    public void CycleStarDisplayMode()
+    {
+        int nextPosition = (starDisplayModePosition + 1) % starDisplayModes.Length;
+        int nextMode = starDisplayModes[nextPosition];
+
+        bool showStars = nextMode != -1;
+        bool showClusters = nextPosition == starDisplayModes.Length - 1;
+
+        if (starFilter == null)
+        {
+            Debug.LogWarning("DesktopPlayerController: GaiaStarFilter not found.");
+            return;
+        }
+
+        // Only select a real LOD layer.
+        if (showStars)
+        {
+            if (!SetLayerIndex(nextMode))
+            {
+                Debug.LogWarning(
+                    $"DesktopPlayerController: Could not select LOD layer {nextMode}."
+                );
+                return;
+            }
+        }
+
+        starFilter.SetDisplayVisibility(
+            showStars,
+            showClusters
+        );
+
+        starDisplayModePosition = nextPosition;
+
+        if (showStars)
+            Debug.Log($"Star display: LOD layer {nextMode}");
+        else if (showClusters)
+            Debug.Log("Star display: clusters only");
+        else
+            Debug.Log("Star display: no stars, no clusters");
+    }
+
+
 }
