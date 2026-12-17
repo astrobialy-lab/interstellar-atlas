@@ -1,10 +1,19 @@
 using System.Globalization;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class SettingsMenu : MonoBehaviour
 {
-    [Header("References")]
+    [Header("Game Mode")]
+    [SerializeField] private GameManager gameManager;
+    [SerializeField] private Toggle gamingModeToggle;
+
+    [Header("Gaming Progress")]
+    [SerializeField] private LandmarkManager landmarkManager;
+    [SerializeField] private Button resetGamingProgressButton;
+
+    [Header("Canvas")]
     [SerializeField] private Canvas settingsCanvas;
 
     [Header("Stars Settings")]
@@ -21,13 +30,23 @@ public class SettingsMenu : MonoBehaviour
 
     private void Start()
     {
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (landmarkManager == null)
+            landmarkManager = FindAnyObjectByType<LandmarkManager>();
+
         if (loader == null)
             loader = FindAnyObjectByType<StarsLODLoader>();
 
         if (dustSpriteRenderer == null)
             dustSpriteRenderer = FindAnyObjectByType<DustSpriteRenderer>();
 
-        if (settingsCanvas == null ||
+        if (gameManager == null ||
+            gamingModeToggle == null ||
+            landmarkManager == null ||
+            resetGamingProgressButton == null ||
+            settingsCanvas == null ||
             loader == null ||
             !loader.IsReady ||
             loader.AvailableLayerCount < 1 ||
@@ -44,6 +63,13 @@ public class SettingsMenu : MonoBehaviour
             enabled = false;
             return;
         }
+
+        gamingModeToggle.onValueChanged.AddListener(OnGamingModeToggleChanged);
+        gameManager.OnGamingModeChanged += OnGamingModeChanged;
+
+        resetGamingProgressButton.onClick.AddListener(
+            OnResetGamingProgressClicked
+        );
 
         starsLevelInput.contentType =
             TMP_InputField.ContentType.IntegerNumber;
@@ -99,6 +125,19 @@ public class SettingsMenu : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (gamingModeToggle != null)
+            gamingModeToggle.onValueChanged.RemoveListener(OnGamingModeToggleChanged);
+
+        if (gameManager != null)
+            gameManager.OnGamingModeChanged -= OnGamingModeChanged;
+
+        if (resetGamingProgressButton != null)
+        {
+            resetGamingProgressButton.onClick.RemoveListener(
+                OnResetGamingProgressClicked
+            );
+        }
+
         if (starsLevelInput != null)
         {
             starsLevelInput.onEndEdit.RemoveListener(
@@ -128,6 +167,21 @@ public class SettingsMenu : MonoBehaviour
     {
         if (initialized)
             ApplyInputsAndSave();
+    }
+
+    private void OnGamingModeToggleChanged(bool enabled)
+    {
+        gameManager.SetGamingMode(enabled);
+    }
+
+    private void OnGamingModeChanged(bool enabled)
+    {
+        gamingModeToggle.SetIsOnWithoutNotify(enabled);
+    }
+
+    private void OnResetGamingProgressClicked()
+    {
+        landmarkManager.ResetProgress();
     }
 
     // ========================================================
@@ -316,6 +370,7 @@ public class SettingsMenu : MonoBehaviour
 
     private void RefreshInputs()
     {
+        gamingModeToggle.SetIsOnWithoutNotify(gameManager.IsGamingMode);
         RefreshStarsLevelInput();
         RefreshMaxConcurrentLoadsInput();
         RefreshDustSpritesInput();
