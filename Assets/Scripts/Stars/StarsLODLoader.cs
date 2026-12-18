@@ -748,14 +748,14 @@ public class StarsLODLoader : StarBufferProvider
                     ? uint.MaxValue
                     : (uint)metadataTotalStars;
 
-            Debug.Log(
-                $"StarsLODLoader: Loaded layer {layerIndex} " +
-                $"({selectedLayerDirectory}). " +
-                $"Stars={metadataTotalStars:N0}, " +
-                $"Nodes={nodeCount:N0}, " +
-                $"MaxStarsPerLeaf={maxStarsPerNode:N0}, " +
-                $"RootSize={rootSize:F3} pc"
-            );
+            //Debug.Log(
+            //    $"StarsLODLoader: Loaded layer {layerIndex} " +
+            //    $"({selectedLayerDirectory}). " +
+            //    $"Stars={metadataTotalStars:N0}, " +
+            //    $"Nodes={nodeCount:N0}, " +
+            //    $"MaxStarsPerLeaf={maxStarsPerNode:N0}, " +
+            //    $"RootSize={rootSize:F3} pc"
+            //);
 
             return true;
         }
@@ -2052,12 +2052,12 @@ public class StarsLODLoader : StarBufferProvider
 
         starDisplayModePosition = nextPosition;
 
-        if (showStars)
-            Debug.Log($"Star display: LOD layer {nextMode}");
-        else if (showClusters)
-            Debug.Log("Star display: clusters only");
-        else
-            Debug.Log("Star display: no stars, no clusters");
+        //if (showStars)
+        //    Debug.Log($"Star display: LOD layer {nextMode}");
+        //else if (showClusters)
+        //    Debug.Log("Star display: clusters only");
+        //else
+        //    Debug.Log("Star display: no stars, no clusters");
     }
 
 

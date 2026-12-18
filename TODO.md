@@ -1,13 +1,13 @@
 # TODO:
 
-- the stars achievenemt animation is broken, sometimes they delayed, sometimes barely visible..
+- disable some controls when in gaming, and add new controls
+- remove the sphere by left click, cuz the mouse selects landmark for description.
+- no need to unlock controls as player progresses, the person also got used to the speed, and the rest of the buttons are useless
 
-- for the scanner in left hand:
-- make so it locks in on a random landmark and the device displays the targets name
-- when pressit a button it will send a spherical scan that fades out at distance
-- when the scan hits the landmark it will popup on the device 3d radar
-- maybe animate the scan wave on the radar as well
+- check all features on VR
 
+- need images for controls, cuz no one will press F, and its hard to read controls for VR set.
+- the images will be: pc, vr, gaming, no gaming
 
 # DONE:
 

@@ -137,12 +137,12 @@ public class ClusterFilter : MonoBehaviour
 
             database = ClusterDatabase.Load(DataPath.Root, clusterDirectoryDataPath);
 
-            Debug.Log(
-                $"ClusterFilter: Loaded cluster database. " +
-                $"Clusters={database.ClusterCount}, " +
-                $"Memberships={database.MembershipCount}, " +
-                $"Path={Path.Combine(DataPath.Root, clusterDirectoryDataPath)}"
-            );
+            //Debug.Log(
+            //    $"ClusterFilter: Loaded cluster database. " +
+            //    $"Clusters={database.ClusterCount}, " +
+            //    $"Memberships={database.MembershipCount}, " +
+            //    $"Path={Path.Combine(DataPath.Root, clusterDirectoryDataPath)}"
+            //);
 
             lastSettingsHash = ComputeSettingsHash();
         }

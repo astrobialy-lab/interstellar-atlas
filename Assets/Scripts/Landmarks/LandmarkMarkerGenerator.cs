@@ -55,6 +55,10 @@ public class LandmarkMarkerGenerator : MonoBehaviour
     public bool showNameLabels = true;
     public TMP_FontAsset labelFont;
 
+    private readonly List<MarkerInfo> generatedMarkers = new List<MarkerInfo>();
+
+    public IReadOnlyList<MarkerInfo> GeneratedMarkers => generatedMarkers;
+
     [Tooltip("Controls the text size.")]
     public float labelFontSize = 36f;
 
@@ -102,6 +106,8 @@ public class LandmarkMarkerGenerator : MonoBehaviour
 
     private void LoadBinaryAndGenerateMarkers()
     {
+        generatedMarkers.Clear();
+
         string binaryPath = Path.Combine(DataPath.Root, landmarkBinaryDataPath);
 
         if (string.IsNullOrEmpty(binaryPath))
@@ -183,6 +189,11 @@ public class LandmarkMarkerGenerator : MonoBehaviour
                 record.ShortDescription,
                 record.ParagraphDescription);
 
+            MarkerInfo markerInfo = marker.GetComponent<MarkerInfo>();
+
+            if (markerInfo != null)
+                generatedMarkers.Add(markerInfo);
+
             if (showNameLabels)
             {
                 CreateNameLabel(marker, record.Name);
@@ -191,9 +202,9 @@ public class LandmarkMarkerGenerator : MonoBehaviour
             created++;
         }
 
-        Debug.Log(
-            $"LandmarkMarkerGenerator: Created {created:N0} landmark markers " +
-            $"from {records.Count:N0} binary records.");
+        //Debug.Log(
+        //    $"LandmarkMarkerGenerator: Created {created:N0} landmark markers " +
+        //    $"from {records.Count:N0} binary records.");
     }
 
     private void CreateNameLabel(GameObject marker, string landmarkName)
@@ -438,7 +449,7 @@ public class LandmarkMarkerGenerator : MonoBehaviour
         if (markersRoot != null)
             markersRoot.SetActive(visible);
 
-        Debug.Log("Landmark markers visible: " + markersVisible);
+        //Debug.Log("Landmark markers visible: " + markersVisible);
     }
 
     private Vector3 AdjustNearbyStarPosition(

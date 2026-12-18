@@ -195,13 +195,13 @@ public sealed class DustSpriteRenderer : MonoBehaviour
 
         if (!drawLogPrinted)
         {
-            Debug.Log(
-                $"DustSpriteRenderer: submitted {spriteCount:N0} sprites to camera " +
-                $"'{cameraToUse.name}'. " +
-                $"Bounds center={worldBounds.center}, size={worldBounds.size}, " +
-                $"camera position={playerPosition}, " +
-                $"far clip={cameraToUse.farClipPlane}, layer={renderLayer}.",
-                this);
+            //Debug.Log(
+            //    $"DustSpriteRenderer: submitted {spriteCount:N0} sprites to camera " +
+            //    $"'{cameraToUse.name}'. " +
+            //    $"Bounds center={worldBounds.center}, size={worldBounds.size}, " +
+            //    $"camera position={playerPosition}, " +
+            //    $"far clip={cameraToUse.farClipPlane}, layer={renderLayer}.",
+            //    this);
 
             drawLogPrinted = true;
         }
@@ -330,9 +330,9 @@ public sealed class DustSpriteRenderer : MonoBehaviour
             properties.SetFloat(ColorSchemeId, colorScheme);
             properties.SetFloat(SpriteSizeMultiplierId, spriteSizeMultiplier);
 
-            Debug.Log(
-                $"DustSpriteRenderer: Loaded {spriteCount:N0} spatial sprites from {path}. " +
-                $"Bounds min={worldBounds.min}, max={worldBounds.max}.", this);
+            //Debug.Log(
+            //    $"DustSpriteRenderer: Loaded {spriteCount:N0} spatial sprites from {path}. " +
+            //    $"Bounds min={worldBounds.min}, max={worldBounds.max}.", this);
         }
         catch (Exception exception)
         {

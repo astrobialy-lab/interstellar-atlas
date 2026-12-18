@@ -55,7 +55,7 @@ Use the project's Sun-centered Galactic Cartesian XYZ coordinate convention:
 - +Y toward Galactic longitude 90°.
 - +Z toward the North Galactic Pole.
 
-Maximum representative distance: **1,300 pc**, except the Galaxy Center, which must be retained at approximately 8,200 pc.
+Maximum representative distance: **1,300 pc**.
 
 The Local Bubble must remain anchored at the origin as a visualization reference, not a measured center.
 
@@ -81,7 +81,7 @@ Important classification rules:
 - Do not classify nebulae containing young stars as clusters unless the cluster is the primary object.
 
 Special cases:
-- Sun and Galaxy Center: type exactly `Point`.
+- Sun: type exactly `Point`.
 - Local Bubble: type exactly `Cavity in the ISM`.
 
 The order of keyword detection in the Unity script matters. Make sure type labels cannot accidentally trigger the wrong category.
@@ -131,7 +131,7 @@ Zeta Ophiuchi, Meissa.
 
 **Reference points**
 
-Sun, Galaxy Center.
+Sun.
 
 ## 6. Final validation
 

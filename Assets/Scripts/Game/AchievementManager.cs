@@ -16,36 +16,6 @@ public class AchievementManager : MonoBehaviour
     };
 
     // ========================================================
-    // TESTING
-    // ========================================================
-
-    [ContextMenu("Debug/Play 25% Achievement")]
-    private void DebugPlay25() => DebugPlayAchievement(25);
-
-    [ContextMenu("Debug/Play 50% Achievement")]
-    private void DebugPlay50() => DebugPlayAchievement(50);
-
-    [ContextMenu("Debug/Play 75% Achievement")]
-    private void DebugPlay75() => DebugPlayAchievement(75);
-
-    [ContextMenu("Debug/Play 100% Achievement")]
-    private void DebugPlay100() => DebugPlayAchievement(100);
-
-    private void DebugPlayAchievement(int milestone)
-    {
-        if (achievementRoutine == null)
-        {
-            pendingAchievements.Clear();
-            pendingAchievements.Enqueue(milestone);
-            achievementRoutine = StartCoroutine(PlayQueuedAchievements());
-        }
-        else
-        {
-            pendingAchievements.Enqueue(milestone);
-        }
-    }
-
-    // ========================================================
     // REFERENCES
     // ========================================================
 
@@ -61,6 +31,7 @@ public class AchievementManager : MonoBehaviour
 
     [Tooltip("Empty RectTransform marking the permanent medal position.")]
     [SerializeField] private RectTransform medalCornerTarget;
+    [SerializeField] private TMP_Text landmarkProgressText;
 
     // ========================================================
     // STAR BURST
@@ -81,6 +52,9 @@ public class AchievementManager : MonoBehaviour
 
     [Tooltip("Duration of the independent star animation.")]
     [SerializeField, Min(0.1f)] private float starAnimationDuration = 3f;
+
+    [Tooltip("Distance from the center where stars initially spawn (UI units).")]
+    [SerializeField, Min(0f)] private float sparkleStartRadius = 80f;
 
     [Tooltip("Additional distance stars travel beyond the banner.")]
     [SerializeField, Min(0f)] private float sparkleExtraTravel = 140f;
@@ -190,13 +164,14 @@ public class AchievementManager : MonoBehaviour
 
     private IEnumerator Start()
     {
-        yield return null;
-
         if (landmarkManager == null)
         {
             Debug.LogError("AchievementManager: LandmarkManager not found.");
             yield break;
         }
+
+        while (!landmarkManager.IsInitialized)
+            yield return null;
 
         if (!ValidateReferences())
             yield break;
@@ -205,6 +180,11 @@ public class AchievementManager : MonoBehaviour
 
         landmarkManager.OnProgressChanged += HandleProgressChanged;
         landmarkManager.OnProgressReset += HandleProgressReset;
+
+        UpdateLandmarkProgressText(
+            landmarkManager.UnlockedCount,
+            landmarkManager.TotalLandmarkCount
+        );
 
         RestoreLatestBadge();
 
@@ -299,8 +279,18 @@ public class AchievementManager : MonoBehaviour
     // PROGRESS
     // ========================================================
 
+    private void UpdateLandmarkProgressText(int unlocked, int total)
+    {
+        if (landmarkProgressText == null)
+            return;
+
+        landmarkProgressText.text =
+            $"{unlocked} / {total}";
+    }
+
     private void HandleProgressChanged(int unlocked, int total)
     {
+        UpdateLandmarkProgressText(unlocked, total);
         CheckProgress(unlocked, total);
     }
 
@@ -308,6 +298,8 @@ public class AchievementManager : MonoBehaviour
     {
         if (total <= 0)
             return;
+
+        //Debug.Log($"[Achievements] Landmarks unlocked: {unlocked}/{total} ({(float)unlocked / total * 100f:F2}%)");
 
         float percentage = (float)unlocked / total * 100f;
         bool changed = false;
@@ -368,9 +360,9 @@ public class AchievementManager : MonoBehaviour
             yield break;
         }
 
-        titleText.text = GetAchievementTitle(milestone);
+        titleText.text = "STELLAR CARTOGRAPHER";
         titleText.color = GetAchievementColor(milestone);
-        descriptionText.text = GetAchievementDescription(milestone);
+        descriptionText.text = "Discover " + milestone + "% of the astronomical landmarks";
 
         bannerCanvasGroup.alpha = 1f;
         bannerRoot.localScale = Vector3.zero;
@@ -583,9 +575,6 @@ public class AchievementManager : MonoBehaviour
 
         bannerRoot.localScale = animatedBannerScale;
 
-        // All stars start at the center of the Sparkle Layer.
-        Vector2 startPosition = Vector2.zero;
-
         int count = Mathf.Max(1, starCount);
 
         List<StarParticle> particles = new List<StarParticle>(count);
@@ -600,6 +589,8 @@ public class AchievementManager : MonoBehaviour
 
             if (direction.sqrMagnitude < 0.001f)
                 direction = Vector2.up;
+
+            Vector2 startPosition = direction * sparkleStartRadius;
 
             // Calculate where this star exits the banner.
             float distanceToVerticalEdge =
@@ -855,18 +846,6 @@ public class AchievementManager : MonoBehaviour
     // ACHIEVEMENT INFORMATION
     // ========================================================
 
-    private string GetAchievementTitle(int milestone)
-    {
-        switch (milestone)
-        {
-            case 25: return "FIRST FOOTPRINTS";
-            case 50: return "STELLAR CARTOGRAPHER";
-            case 75: return "DEEP SPACE PIONEER";
-            case 100: return "MASTER OF THE COSMOS";
-            default: return "ACHIEVEMENT UNLOCKED";
-        }
-    }
-
     private Color GetAchievementColor(int milestone)
     {
         switch (milestone)
@@ -876,27 +855,6 @@ public class AchievementManager : MonoBehaviour
             case 75:
             case 100: return new Color32(255, 215, 0, 255);
             default: return Color.white;
-        }
-    }
-
-    private string GetAchievementDescription(int milestone)
-    {
-        switch (milestone)
-        {
-            case 25:
-                return "Discover a quarter of the astronomical landmarks.";
-
-            case 50:
-                return "Discover half of the known astronomical landmarks.";
-
-            case 75:
-                return "Discover three quarters of the astronomical landmarks.";
-
-            case 100:
-                return "Discover every landmark in the astronomical catalogue.";
-
-            default:
-                return string.Empty;
         }
     }
 

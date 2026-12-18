@@ -17,9 +17,12 @@ public class FastTravelMenu : MonoBehaviour
 
     public bool IsFastTraveling { get; private set; }
 
-    [Header("Binary Source Data")]
-    [Tooltip("Path inside the Data dir.")]
-    public string landmarkBinaryDataPath = "Landmarks/landmarks.bin";
+    [Header("References")]
+    [SerializeField] private LandmarkMarkerGenerator markerGenerator;
+    [SerializeField] private LandmarkManager landmarkManager;
+    [SerializeField] private GameManager gameManager;
+
+    private bool initialized;
 
     [Header("UI")]
     public GameObject landmarkButtonPrefab;
@@ -37,54 +40,36 @@ public class FastTravelMenu : MonoBehaviour
 
     private class LandmarkEntry
     {
-        public string name;
-        public string typeCode;
-        public Vector3 position; // Already converted to Unity XYZ by the Python converter.
+        public MarkerInfo marker;
     }
 
-    private void Start()
+    private IEnumerator Start()
     {
         if (menuRoot != null)
             menuRoot.SetActive(false);
 
-        StartCoroutine(LoadBinaryAndGenerateButtons());
-    }
+        if (markerGenerator == null)
+            markerGenerator = FindAnyObjectByType<LandmarkMarkerGenerator>();
 
-    private IEnumerator LoadBinaryAndGenerateButtons()
-    {
-        string path = Path.Combine(DataPath.Root, landmarkBinaryDataPath);
+        if (landmarkManager == null)
+            landmarkManager = FindAnyObjectByType<LandmarkManager>();
 
-        if (string.IsNullOrEmpty(path))
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        // Let the generator finish creating its markers.
+        yield return null;
+
+        if (markerGenerator == null ||
+            markerGenerator.markersRoot == null ||
+            landmarkManager == null ||
+            gameManager == null)
         {
+            Debug.LogError("FastTravelMenu: Missing required references.");
             yield break;
         }
 
-        byte[] bytes;
-        try
-        {
-            bytes = File.ReadAllBytes(path);
-        }
-        catch (System.Exception ex)
-        {
-            Debug.LogError(
-                $"FastTravelMenu: Could not read landmark binary '{path}': {ex.Message}"
-            );
-            yield break;
-        }
-
-        List<LandmarkBinaryRecord> records;
-        try
-        {
-            records = LandmarkBinaryReader.Read(bytes);
-        }
-        catch (System.Exception ex)
-        {
-            Debug.LogError($"FastTravelMenu: Invalid landmark binary: {ex.Message}");
-            yield break;
-        }
-
-        GenerateLandmarkButtons(records);
-        Debug.Log($"FastTravelMenu: Loaded {records.Count:N0} landmarks from '{path}'.");
+        initialized = true;
     }
 
     private void Update()
@@ -103,68 +88,93 @@ public class FastTravelMenu : MonoBehaviour
         ScrollToButton(button);
     }
 
-    private void GenerateLandmarkButtons(IList<LandmarkBinaryRecord> records)
+    private void RefreshLandmarkButtons()
     {
-        if (landmarkButtonPrefab == null)
+        // Remove previous buttons.
+        foreach (Button button in buttons)
         {
-            Debug.LogError("FastTravelMenu: No landmark button prefab assigned.");
+            if (button != null)
+                Destroy(button.gameObject);
+        }
+
+        buttons.Clear();
+        landmarks.Clear();
+
+        if (landmarkButtonPrefab == null || content == null)
+        {
+            Debug.LogError("FastTravelMenu: Missing button prefab or content.");
             return;
         }
 
-        if (content == null)
+        Transform root = markerGenerator.markersRoot.transform;
+
+        bool gamingMode = gameManager.IsGamingMode;
+
+        // Every generated marker is a direct child of this root.
+        for (int i = 0; i < root.childCount; i++)
         {
-            Debug.LogError("FastTravelMenu: No Content transform assigned.");
+            MarkerInfo info = root.GetChild(i).GetComponent<MarkerInfo>();
+
+            if (info == null)
+                continue;
+
+            // In Gaming Mode, only show discovered landmarks.
+            if (gamingMode && !landmarkManager.IsLandmarkUnlocked(info))
+                continue;
+
+            CreateLandmarkButton(info);
+        }
+
+        Canvas.ForceUpdateCanvases();
+    }
+
+    private void CreateLandmarkButton(MarkerInfo info)
+    {
+        GameObject buttonObject =
+            Instantiate(landmarkButtonPrefab, content);
+
+        RectTransform rect = buttonObject.GetComponent<RectTransform>();
+
+        if (rect != null)
+        {
+            rect.SetSizeWithCurrentAnchors(
+                RectTransform.Axis.Horizontal, 580f
+            );
+        }
+
+        buttonObject.name = $"LandmarkButton_{info.objectName}";
+
+        Button button = buttonObject.GetComponent<Button>();
+
+        if (button == null)
+        {
+            Debug.LogError(
+                $"Button prefab '{landmarkButtonPrefab.name}' has no Button component."
+            );
+
+            Destroy(buttonObject);
             return;
         }
 
-        foreach (LandmarkBinaryRecord record in records)
+        TMP_Text text = buttonObject.GetComponentInChildren<TMP_Text>();
+
+        if (text != null)
+            text.text = info.objectName;
+
+        Navigation navigation = button.navigation;
+        navigation.mode = Navigation.Mode.Automatic;
+        button.navigation = navigation;
+
+        int index = landmarks.Count;
+
+        landmarks.Add(new LandmarkEntry
         {
-            string typeCode = (record.Type ?? string.Empty).Trim().ToLowerInvariant();
+            marker = info
+        });
 
-            // The Local Bubble is not a travel destination.
-            if (typeCode == "bubble" || typeCode.Contains("bubble"))
-                continue;
+        button.onClick.AddListener(() => SelectLandmark(index));
 
-            landmarks.Add(new LandmarkEntry
-            {
-                name = record.Name,
-                typeCode = typeCode,
-                position = record.UnityPosition
-            });
-
-            GameObject buttonObject = Instantiate(landmarkButtonPrefab, content);
-
-            RectTransform rect = buttonObject.GetComponent<RectTransform>();
-            if (rect != null)
-            {
-                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 580f);
-            }
-
-            buttonObject.name = $"LandmarkButton_{record.Name}";
-
-            Button button = buttonObject.GetComponent<Button>();
-            if (button == null)
-            {
-                Debug.LogError(
-                    $"Button prefab '{landmarkButtonPrefab.name}' does not have a Button component."
-                );
-                Destroy(buttonObject);
-                landmarks.RemoveAt(landmarks.Count - 1);
-                continue;
-            }
-
-            TMP_Text text = buttonObject.GetComponentInChildren<TMP_Text>();
-            if (text != null)
-                text.text = record.Name;
-
-            Navigation navigation = button.navigation;
-            navigation.mode = Navigation.Mode.Automatic;
-            button.navigation = navigation;
-
-            int index = landmarks.Count - 1;
-            button.onClick.AddListener(() => SelectLandmark(index));
-            buttons.Add(button);
-        }
+        buttons.Add(button);
     }
 
     // Desktop W/S and arrow-key navigation.
@@ -286,7 +296,12 @@ public class FastTravelMenu : MonoBehaviour
             return;
         }
 
-        Vector3 destination = landmarks[index].position;
+        MarkerInfo marker = landmarks[index].marker;
+
+        if (marker == null)
+            return;
+
+        Vector3 destination = marker.transform.position;
 
         StartCoroutine(FastTravelTo(destination));
         CloseMenu();
@@ -316,7 +331,7 @@ public class FastTravelMenu : MonoBehaviour
         playerTransform.position = destination;
         IsFastTraveling = false;
 
-        Debug.Log("Fast travel complete.");
+        //Debug.Log("Fast travel complete.");
     }
 
     public bool IsOpen()
@@ -326,17 +341,21 @@ public class FastTravelMenu : MonoBehaviour
 
     public void OpenMenu()
     {
-        if (menuRoot == null)
+        if (menuRoot == null || !initialized)
             return;
+
+        RefreshLandmarkButtons();
 
         menuRoot.SetActive(true);
         ignoreSelectionFrame = Time.frameCount;
+
         Canvas.ForceUpdateCanvases();
 
         if (buttons.Count > 0 && EventSystem.current != null)
         {
             EventSystem.current.SetSelectedGameObject(null);
             EventSystem.current.SetSelectedGameObject(buttons[0].gameObject);
+
             buttons[0].Select();
             ScrollToButton(buttons[0]);
         }

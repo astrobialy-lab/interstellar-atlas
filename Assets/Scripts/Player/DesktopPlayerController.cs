@@ -37,6 +37,10 @@ public class DesktopPlayerController : MonoBehaviour
     [Header("Menu")]
     [SerializeField] private MenuController menuController;
 
+    [Header("Scanning")]
+    [SerializeField] private WorldScanWave worldScanWave;
+    [SerializeField] private ScanningVolume scanningVolume;
+
     // Camera pitch and roll are stored independently.
     private float cameraPitch = 0f;
     private float cameraRoll = 0f;
@@ -81,6 +85,12 @@ public class DesktopPlayerController : MonoBehaviour
             menuController = FindAnyObjectByType<MenuController>();
         }
 
+        if (worldScanWave == null)
+            worldScanWave = FindAnyObjectByType<WorldScanWave>();
+
+        if (scanningVolume == null)
+            scanningVolume = FindAnyObjectByType<ScanningVolume>();
+
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
@@ -101,6 +111,7 @@ public class DesktopPlayerController : MonoBehaviour
         HandleArrowKeyLook();
         HandleRoll();
         HandleControls();
+        HandleScanInput();
     }
 
     private void HandleMovement()
@@ -310,6 +321,13 @@ public class DesktopPlayerController : MonoBehaviour
             }
         }
 
+        // Left mouse click = select landmark
+        if (Mouse.current != null &&
+            Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            TrySelectLandmark();
+        }
+
         // 3 = cycle dust sprite transparency
         if (Keyboard.current.digit3Key.wasPressedThisFrame)
         {
@@ -353,12 +371,6 @@ public class DesktopPlayerController : MonoBehaviour
             }
         }
 
-        // 7 = select landmark
-        if (Keyboard.current.digit7Key.wasPressedThisFrame)
-        {
-            TrySelectLandmark();
-        }
-
         // 8 = toggle Stars LOD node bounds
         if (Keyboard.current.digit8Key.wasPressedThisFrame)
         {
@@ -366,6 +378,39 @@ public class DesktopPlayerController : MonoBehaviour
             {
                 starsLODNodesVisualizer.RefreshBounds();
             }
+        }
+    }
+
+    private void HandleScanInput()
+    {
+        if (Mouse.current == null)
+        {
+            if (scanningVolume != null)
+                scanningVolume.StopScanning();
+
+            return;
+        }
+
+        // F: Start world scan.
+        if (Keyboard.current != null &&
+            Keyboard.current.fKey.wasPressedThisFrame)
+        {
+            if (worldScanWave != null)
+                worldScanWave.StartScan();
+        }
+
+        // Right click: Start scanning volume.
+        if (Mouse.current.rightButton.wasPressedThisFrame)
+        {
+            if (scanningVolume != null)
+                scanningVolume.StartScanning();
+        }
+
+        // Right mouse release: Stop scanning volume.
+        if (Mouse.current.rightButton.wasReleasedThisFrame)
+        {
+            if (scanningVolume != null)
+                scanningVolume.StopScanning();
         }
     }
 
@@ -444,7 +489,9 @@ public class DesktopPlayerController : MonoBehaviour
 
         "",
         "INTERACTION",
-        "Select landmark or cluster: 7",
+        "Start world scan: F",
+        "Scan volume (hold): Right mouse button",
+        "Select landmark or cluster: Left mouse button",
 
         "",
         "ADVANCED",

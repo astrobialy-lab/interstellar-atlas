@@ -1,7 +1,7 @@
 
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.InputSystem;
 
 public class ScanningVolume : MonoBehaviour
 {
@@ -43,12 +43,76 @@ public class ScanningVolume : MonoBehaviour
     private Transform scanningPlane;
 
     private bool isScanning;
+    private bool isGamingMode;
+
     private float scanTime;
 
     private Vector3 ScaledVolumeSize => volumeSize * globalScale;
     private float ScaledLineWidth => lineWidth * globalScale;
 
+    // ========================================================
+    // LIFECYCLE
+    // ========================================================
+
+    private void Awake()
+    {
+        ResolveReferences();
+    }
+
+    private void OnEnable()
+    {
+        ResolveReferences();
+
+        if (gameManager != null)
+        {
+            gameManager.OnEnteredGamingMode += HandleEnteredGamingMode;
+            gameManager.OnExitedGamingMode += HandleExitedGamingMode;
+        }
+    }
+
     private void Start()
+    {
+        if (gameManager == null ||
+            landmarkManager == null ||
+            playerCamera == null ||
+            lineMaterial == null ||
+            planeMaterial == null)
+        {
+            Debug.LogError(
+                "ScanningVolume: Missing GameManager, LandmarkManager, " +
+                "player camera, or required materials.",
+                this
+            );
+
+            enabled = false;
+            return;
+        }
+
+        // Create the visual root.
+        GameObject root = new GameObject("ScanningVolumeVisual");
+        volumeRoot = root.transform;
+
+        CreateCube();
+        CreateScanningPlane();
+
+        volumeRoot.gameObject.SetActive(false);
+
+        // Synchronize with the saved Gaming Mode setting.
+        SetGamingMode(gameManager.IsGamingMode);
+    }
+
+    private void OnDisable()
+    {
+        if (gameManager != null)
+        {
+            gameManager.OnEnteredGamingMode -= HandleEnteredGamingMode;
+            gameManager.OnExitedGamingMode -= HandleExitedGamingMode;
+        }
+
+        SetGamingMode(false);
+    }
+
+    private void ResolveReferences()
     {
         if (gameManager == null)
             gameManager = FindAnyObjectByType<GameManager>();
@@ -58,71 +122,41 @@ public class ScanningVolume : MonoBehaviour
 
         if (playerCamera == null && Camera.main != null)
             playerCamera = Camera.main.transform;
-
-        if (gameManager == null ||
-            landmarkManager == null ||
-            playerCamera == null ||
-            lineMaterial == null ||
-            planeMaterial == null)
-        {
-            Debug.LogError(
-                "ScanningVolume: Missing GameManager, LandmarkManager, " +
-                "player camera, or required materials."
-            );
-
-            enabled = false;
-            return;
-        }
-
-        // Create a separate visual root.
-        GameObject root = new GameObject("ScanningVolumeVisual");
-        volumeRoot = root.transform;
-
-        CreateCube();
-        CreateScanningPlane();
-
-        // Initially hidden.
-        volumeRoot.gameObject.SetActive(false);
     }
+
+    // ========================================================
+    // GAMING MODE
+    // ========================================================
+
+    private void HandleEnteredGamingMode()
+    {
+        SetGamingMode(true);
+    }
+
+    private void HandleExitedGamingMode()
+    {
+        SetGamingMode(false);
+    }
+
+    private void SetGamingMode(bool active)
+    {
+        isGamingMode = active;
+
+        if (!active)
+            StopScanning();
+    }
+
+    // ========================================================
+    // UPDATE
+    // ========================================================
 
     private void Update()
     {
-        if (!gameManager.IsGamingMode)
-        {
-            if (volumeRoot.gameObject.activeSelf)
-                StopScanning();
-
-            return;
-        }
-
-        if (Mouse.current == null)
-        {
-            if (volumeRoot.gameObject.activeSelf)
-                StopScanning();
-
-            return;
-        }
-
-        // Start scanning on right mouse button press.
-        if (Mouse.current.rightButton.wasPressedThisFrame)
-        {
-            StartScanning();
-            return;
-        }
-
-        if (!volumeRoot.gameObject.activeSelf)
+        if (!isGamingMode || !isScanning)
             return;
 
-        // Keep the volume visible while the button is held.
-        // Releasing before completion cancels the scan.
-        if (!Mouse.current.rightButton.isPressed)
-        {
-            StopScanning();
-            return;
-        }
-
-        // The scan has already completed.
-        if (!isScanning)
+        if (volumeRoot == null ||
+            !volumeRoot.gameObject.activeSelf)
             return;
 
         scanTime += Time.deltaTime;
@@ -134,8 +168,14 @@ public class ScanningVolume : MonoBehaviour
     // SCANNING CONTROL
     // ========================================================
 
-    private void StartScanning()
+    public void StartScanning()
     {
+        if (!isGamingMode ||
+            isScanning ||
+            volumeRoot == null ||
+            playerCamera == null)
+            return;
+
         isScanning = true;
         scanTime = 0f;
 
@@ -151,11 +191,12 @@ public class ScanningVolume : MonoBehaviour
             new Vector3(-width * 0.5f, 0f, 0f);
     }
 
-    private void StopScanning()
+    public void StopScanning()
     {
         isScanning = false;
 
-        volumeRoot.gameObject.SetActive(false);
+        if (volumeRoot != null)
+            volumeRoot.gameObject.SetActive(false);
     }
 
     private void UpdateVolumePosition()
@@ -188,7 +229,6 @@ public class ScanningVolume : MonoBehaviour
 
     private void CompleteScanning()
     {
-        // Stop the scanning animation.
         isScanning = false;
 
         // Place the plane exactly at the right wall.
@@ -197,9 +237,8 @@ public class ScanningVolume : MonoBehaviour
         scanningPlane.localPosition =
             new Vector3(width * 0.5f, 0f, 0f);
 
-        Debug.Log("Scanning completed!");
-
         UnlockLandmarksInsideVolume();
+
         volumeRoot.gameObject.SetActive(false);
     }
 
@@ -209,12 +248,14 @@ public class ScanningVolume : MonoBehaviour
 
     private void UnlockLandmarksInsideVolume()
     {
-        // Include inactive objects because locked landmarks
-        // are disabled during Gaming Mode.
-        MarkerInfo[] landmarks =
-            FindObjectsByType<MarkerInfo>(
-                FindObjectsInactive.Include
-            );
+        if (landmarkManager == null)
+            return;
+
+        IReadOnlyList<MarkerInfo> landmarks =
+            landmarkManager.GeneratedMarkers;
+
+        if (landmarks == null)
+            return;
 
         Vector3 halfSize = ScaledVolumeSize * 0.5f;
 
@@ -226,14 +267,11 @@ public class ScanningVolume : MonoBehaviour
             if (landmark == null)
                 continue;
 
-            // Convert the landmark position into the scanning
-            // volume's local coordinate system.
             Vector3 localPosition =
                 volumeRoot.InverseTransformPoint(
                     landmark.transform.position
                 );
 
-            // Check whether the landmark is inside the cube.
             bool inside =
                 Mathf.Abs(localPosition.x) <= halfSize.x &&
                 Mathf.Abs(localPosition.y) <= halfSize.y &&
@@ -242,22 +280,16 @@ public class ScanningVolume : MonoBehaviour
             if (!inside)
                 continue;
 
-            // UnlockLandmark returns true only for newly
-            // discovered landmarks.
             if (landmarkManager.UnlockLandmark(landmark))
-            {
                 unlockedCount++;
-            }
             else
-            {
                 alreadyUnlockedCount++;
-            }
         }
 
-        Debug.Log(
-            $"Scanning results: {unlockedCount} new landmarks unlocked, " +
-            $"{alreadyUnlockedCount} already discovered."
-        );
+        //Debug.Log(
+        //    $"Scanning results: {unlockedCount} new landmarks unlocked, " +
+        //    $"{alreadyUnlockedCount} already discovered."
+        //);
     }
 
     // ========================================================
@@ -319,7 +351,6 @@ public class ScanningVolume : MonoBehaviour
         scanningPlane = planeObject.transform;
         scanningPlane.SetParent(volumeRoot, false);
 
-        // Rotate the plane so it scans along the X axis.
         scanningPlane.localRotation =
             Quaternion.Euler(0f, 90f, 0f);
 
@@ -349,7 +380,6 @@ public class ScanningVolume : MonoBehaviour
         float x = size.z * 0.5f;
         float y = size.y * 0.5f;
 
-        // Scanning plane outline.
         Vector3[] corners =
         {
             new Vector3(-x, -y, offset),
@@ -397,7 +427,6 @@ public class ScanningVolume : MonoBehaviour
             );
         }
 
-        // Initial position: left wall.
         scanningPlane.localPosition =
             new Vector3(-size.x * 0.5f, 0f, 0f);
     }

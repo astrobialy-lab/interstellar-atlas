@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Timeline;
 
 public class LandmarkManager : MonoBehaviour
 {
@@ -12,7 +13,10 @@ public class LandmarkManager : MonoBehaviour
     [SerializeField] private LandmarkMarkerGenerator markerGenerator;
     [SerializeField] private GameObject compassUI;
     [SerializeField] private GameManager gameManager;
-    [SerializeField] private GameObject markersRoot;
+
+    public IReadOnlyList<MarkerInfo> GeneratedMarkers => markerGenerator != null ? markerGenerator.GeneratedMarkers : null;
+
+    public bool IsInitialized { get; private set; }
 
     private readonly HashSet<string> unlockedLandmarks =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -55,18 +59,30 @@ public class LandmarkManager : MonoBehaviour
 
     private IEnumerator Start()
     {
-        // Allow LandmarkMarkerGenerator to generate its markers.
+        // Allow LandmarkMarkerGenerator to finish generating markers.
         yield return null;
+
+        if (GeneratedMarkers == null)
+        {
+            Debug.LogError("LandmarkManager: Landmark generator is missing.");
+
+            IsInitialized = true;
+            yield break;
+        }
 
         RefreshTotalLandmarkCount();
 
-        if (markerGenerator != null)
-            markerGenerator.SetMarkersVisible(true);
+        // Remove old saved IDs belonging to unrelated markers.
+        RemoveInvalidSavedLandmarks();
+
+        markerGenerator.SetMarkersVisible(true);
 
         if (compassUI != null && gameManager != null)
             compassUI.SetActive(!gameManager.IsGamingMode);
 
         ApplyCurrentMode();
+
+        IsInitialized = true;
 
         NotifyProgressChanged();
     }
@@ -108,20 +124,46 @@ public class LandmarkManager : MonoBehaviour
 
     private void ApplyCurrentMode()
     {
-        if (markersRoot == null || gameManager == null)
+        if (gameManager == null)
             return;
 
-        foreach (Transform landmark in markersRoot.transform)
+        IReadOnlyList<MarkerInfo> markers = GeneratedMarkers;
+
+        if (markers == null)
+            return;
+
+        bool gamingMode = gameManager.IsGamingMode;
+
+        foreach (MarkerInfo info in markers)
         {
-            MarkerInfo info = landmark.GetComponent<MarkerInfo>();
+            if (info == null)
+                continue;
 
-            bool unlocked = info != null &&
-                            IsLandmarkUnlocked(info);
-
-            landmark.gameObject.SetActive(
-                !gameManager.IsGamingMode || unlocked
+            bool unlocked = unlockedLandmarks.Contains(
+                GetLandmarkId(info)
             );
+
+            info.gameObject.SetActive(!gamingMode || unlocked);
         }
+    }
+
+    private bool IsManagedLandmark(MarkerInfo target)
+    {
+        if (target == null)
+            return false;
+
+        IReadOnlyList<MarkerInfo> markers = GeneratedMarkers;
+
+        if (markers == null)
+            return false;
+
+        foreach (MarkerInfo info in markers)
+        {
+            if (info == target)
+                return true;
+        }
+
+        return false;
     }
 
     // ========================================================
@@ -132,11 +174,10 @@ public class LandmarkManager : MonoBehaviour
     {
         TotalLandmarkCount = 0;
 
-        if (markersRoot == null)
-            return;
+        IReadOnlyList<MarkerInfo> markers = GeneratedMarkers;
 
-        MarkerInfo[] markers =
-            markersRoot.GetComponentsInChildren<MarkerInfo>(true);
+        if (markers == null)
+            return;
 
         HashSet<string> uniqueIds =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -154,9 +195,44 @@ public class LandmarkManager : MonoBehaviour
 
         TotalLandmarkCount = uniqueIds.Count;
 
-        Debug.Log(
-            $"LandmarkManager: {UnlockedCount}/{TotalLandmarkCount} landmarks unlocked."
+        //Debug.Log(
+        //    $"LandmarkManager: {UnlockedCount}/{TotalLandmarkCount} landmarks unlocked."
+        //);
+    }
+
+    private void RemoveInvalidSavedLandmarks()
+    {
+        IReadOnlyList<MarkerInfo> markers = GeneratedMarkers;
+
+        if (markers == null)
+            return;
+
+        HashSet<string> validIds =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (MarkerInfo info in markers)
+        {
+            if (info == null)
+                continue;
+
+            string id = GetLandmarkId(info);
+
+            if (!string.IsNullOrEmpty(id))
+                validIds.Add(id);
+        }
+
+        int removed = unlockedLandmarks.RemoveWhere(
+            id => !validIds.Contains(id)
         );
+
+        if (removed > 0)
+        {
+            SaveUnlockedLandmarks();
+
+            Debug.LogWarning(
+                $"LandmarkManager: Removed {removed} invalid saved landmark IDs."
+            );
+        }
     }
 
     private void NotifyProgressChanged()
@@ -176,35 +252,44 @@ public class LandmarkManager : MonoBehaviour
         if (landmarkInfo == null)
             return false;
 
+        if (!IsManagedLandmark(landmarkInfo))
+        {
+            Debug.LogWarning(
+                $"LandmarkManager: Rejected unrelated marker '{landmarkInfo.name}'."
+            );
+
+            return false;
+        }
+
         string id = GetLandmarkId(landmarkInfo);
 
         if (string.IsNullOrEmpty(id))
             return false;
 
-        // Already unlocked.
         if (!unlockedLandmarks.Add(id))
+        {
             return false;
+        }
 
-        // Save progress.
         SaveUnlockedLandmarks();
 
-        // Make the landmark visible.
         landmarkInfo.gameObject.SetActive(true);
 
-        // Notify the achievement system.
-        NotifyProgressChanged();
+        Transform current = landmarkInfo.transform;
 
-        Debug.Log(
-            $"Landmark unlocked: {landmarkInfo.objectName} " +
-            $"({landmarkInfo.typeCode})"
-        );
+        while (current != null)
+        {
+            current = current.parent;
+        }
+
+        NotifyProgressChanged();
 
         return true;
     }
 
     public bool IsLandmarkUnlocked(MarkerInfo landmarkInfo)
     {
-        if (landmarkInfo == null)
+        if (!IsManagedLandmark(landmarkInfo))
             return false;
 
         return unlockedLandmarks.Contains(
@@ -261,12 +346,10 @@ public class LandmarkManager : MonoBehaviour
             foreach (string id in data.unlockedIds)
             {
                 if (!string.IsNullOrEmpty(id))
+                {
                     unlockedLandmarks.Add(id);
+                }
             }
-
-            Debug.Log(
-                $"LandmarkManager: Loaded {unlockedLandmarks.Count} unlocked landmarks."
-            );
         }
         catch (Exception ex)
         {
@@ -275,6 +358,43 @@ public class LandmarkManager : MonoBehaviour
             );
         }
     }
+
+    public MarkerInfo GetRandomLandmark()
+    {
+        IReadOnlyList<MarkerInfo> markers = GeneratedMarkers;
+
+        if (markers == null)
+            return null;
+
+        List<MarkerInfo> candidates = new List<MarkerInfo>();
+
+        HashSet<string> seenIds =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (MarkerInfo info in markers)
+        {
+            if (info == null)
+                continue;
+
+            string id = GetLandmarkId(info);
+
+            if (string.IsNullOrEmpty(id) ||
+                !seenIds.Add(id) ||
+                unlockedLandmarks.Contains(id))
+            {
+                continue;
+            }
+
+            candidates.Add(info);
+        }
+
+        if (candidates.Count == 0)
+            return null;
+
+        return candidates[UnityEngine.Random.Range(0, candidates.Count)];
+    }
+
+
 
     // ========================================================
     // RESET PROGRESS
@@ -298,6 +418,6 @@ public class LandmarkManager : MonoBehaviour
 
         NotifyProgressChanged();
 
-        Debug.Log("LandmarkManager: Gaming progress reset.");
+        //Debug.Log("LandmarkManager: Gaming progress reset.");
     }
 }

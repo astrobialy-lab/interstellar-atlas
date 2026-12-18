@@ -152,9 +152,9 @@ public class ClusterMarkerGenerator : MonoBehaviour
             created++;
         }
 
-        Debug.Log(
-            $"ClusterMarkerGenerator: Created {created:N0} " +
-            $"cluster markers from {database.ClusterCount:N0} records.");
+        //Debug.Log(
+        //    $"ClusterMarkerGenerator: Created {created:N0} " +
+        //    $"cluster markers from {database.ClusterCount:N0} records.");
     }
 
     private void ConfigureClusterInfo(
@@ -538,8 +538,7 @@ public class ClusterMarkerGenerator : MonoBehaviour
         if (markersRoot != null)
             markersRoot.SetActive(visible);
 
-        Debug.Log(
-            "Cluster markers visible: " + markersVisible);
+        //Debug.Log("Cluster markers visible: " + markersVisible);
     }
 
     private void Update()
