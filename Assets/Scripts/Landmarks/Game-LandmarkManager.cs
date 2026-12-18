@@ -24,6 +24,11 @@ public class LandmarkManager : MonoBehaviour
     }
 
     public int UnlockedCount => unlockedLandmarks.Count;
+    public int TotalLandmarkCount { get; private set; }
+
+    // Achievement system notifications.
+    public event Action<int, int> OnProgressChanged;
+    public event Action OnProgressReset;
 
     private void Awake()
     {
@@ -50,13 +55,20 @@ public class LandmarkManager : MonoBehaviour
 
     private IEnumerator Start()
     {
+        // Allow LandmarkMarkerGenerator to generate its markers.
         yield return null;
 
-        markerGenerator.SetMarkersVisible(true);
+        RefreshTotalLandmarkCount();
 
-        compassUI.SetActive(!gameManager.IsGamingMode);
+        if (markerGenerator != null)
+            markerGenerator.SetMarkersVisible(true);
+
+        if (compassUI != null && gameManager != null)
+            compassUI.SetActive(!gameManager.IsGamingMode);
 
         ApplyCurrentMode();
+
+        NotifyProgressChanged();
     }
 
     private void OnDisable()
@@ -74,15 +86,23 @@ public class LandmarkManager : MonoBehaviour
 
     private void HandleEnteredGamingMode()
     {
-        markerGenerator.SetMarkersVisible(true);
-        compassUI.SetActive(false);
+        if (markerGenerator != null)
+            markerGenerator.SetMarkersVisible(true);
+
+        if (compassUI != null)
+            compassUI.SetActive(false);
+
         ApplyCurrentMode();
     }
 
     private void HandleExitedGamingMode()
     {
-        markerGenerator.SetMarkersVisible(false);
-        compassUI.SetActive(false);
+        if (markerGenerator != null)
+            markerGenerator.SetMarkersVisible(false);
+
+        if (compassUI != null)
+            compassUI.SetActive(false);
+
         ApplyCurrentMode();
     }
 
@@ -102,6 +122,49 @@ public class LandmarkManager : MonoBehaviour
                 !gameManager.IsGamingMode || unlocked
             );
         }
+    }
+
+    // ========================================================
+    // LANDMARK COUNT
+    // ========================================================
+
+    private void RefreshTotalLandmarkCount()
+    {
+        TotalLandmarkCount = 0;
+
+        if (markersRoot == null)
+            return;
+
+        MarkerInfo[] markers =
+            markersRoot.GetComponentsInChildren<MarkerInfo>(true);
+
+        HashSet<string> uniqueIds =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (MarkerInfo info in markers)
+        {
+            if (info == null)
+                continue;
+
+            string id = GetLandmarkId(info);
+
+            if (!string.IsNullOrEmpty(id))
+                uniqueIds.Add(id);
+        }
+
+        TotalLandmarkCount = uniqueIds.Count;
+
+        Debug.Log(
+            $"LandmarkManager: {UnlockedCount}/{TotalLandmarkCount} landmarks unlocked."
+        );
+    }
+
+    private void NotifyProgressChanged()
+    {
+        OnProgressChanged?.Invoke(
+            UnlockedCount,
+            TotalLandmarkCount
+        );
     }
 
     // ========================================================
@@ -128,6 +191,9 @@ public class LandmarkManager : MonoBehaviour
         // Make the landmark visible.
         landmarkInfo.gameObject.SetActive(true);
 
+        // Notify the achievement system.
+        NotifyProgressChanged();
+
         Debug.Log(
             $"Landmark unlocked: {landmarkInfo.objectName} " +
             $"({landmarkInfo.typeCode})"
@@ -148,6 +214,13 @@ public class LandmarkManager : MonoBehaviour
 
     private string GetLandmarkId(MarkerInfo info)
     {
+        if (info == null ||
+            string.IsNullOrWhiteSpace(info.typeCode) ||
+            string.IsNullOrWhiteSpace(info.objectName))
+        {
+            return string.Empty;
+        }
+
         return $"{info.typeCode.Trim()}|{info.objectName.Trim()}";
     }
 
@@ -203,6 +276,10 @@ public class LandmarkManager : MonoBehaviour
         }
     }
 
+    // ========================================================
+    // RESET PROGRESS
+    // ========================================================
+
     public void ResetProgress()
     {
         unlockedLandmarks.Clear();
@@ -210,12 +287,16 @@ public class LandmarkManager : MonoBehaviour
         PlayerPrefs.DeleteKey(UnlockedLandmarksKey);
         PlayerPrefs.Save();
 
-        // Ensure the markers parent is active.
+        // Reset achievement progress too.
+        OnProgressReset?.Invoke();
+
+        // Restore marker visibility.
         if (markerGenerator != null)
             markerGenerator.SetMarkersVisible(true);
 
-        // Update visibility according to the current game mode.
         ApplyCurrentMode();
+
+        NotifyProgressChanged();
 
         Debug.Log("LandmarkManager: Gaming progress reset.");
     }
