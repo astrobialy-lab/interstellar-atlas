@@ -91,6 +91,9 @@ public class VRPlayerController : MonoBehaviour
             return;
         }
 
+        if (landmarkMarkerGenerator == null)
+            landmarkMarkerGenerator = FindAnyObjectByType<LandmarkMarkerGenerator>();
+
         // Save the original XR pointer and its Line Renderer.
         if (rightCurveVisual != null)
         {
@@ -519,15 +522,15 @@ public class VRPlayerController : MonoBehaviour
 
     private void ToggleLandmarksAndOrientation()
     {
-        landmarksModeActive = !landmarksModeActive;
+        bool showLandmarks = !landmarksModeActive;
 
         if (landmarkMarkerGenerator != null)
-            landmarkMarkerGenerator.ToggleMarkers();
+            landmarkMarkerGenerator.SetMarkersVisible(showLandmarks);
+
+        SetLandmarkRayVisible(showLandmarks);
 
         if (orientation != null)
             orientation.SetActive(!orientation.activeSelf);
-
-        SetRightLandmarkRayMode(landmarksModeActive);
     }
 
     private void TrySelectLandmark()
@@ -609,5 +612,13 @@ public class VRPlayerController : MonoBehaviour
 
             scanningVolumeInputActive = false;
         }
+    }
+
+    public void SetLandmarkRayVisible(bool visible)
+    {
+        landmarksModeActive = visible;
+
+        if (rayModeInitialized)
+            SetRightLandmarkRayMode(visible);
     }
 }

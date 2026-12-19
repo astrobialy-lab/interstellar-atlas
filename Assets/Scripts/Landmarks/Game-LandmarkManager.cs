@@ -75,11 +75,6 @@ public class LandmarkManager : MonoBehaviour
         // Remove old saved IDs belonging to unrelated markers.
         RemoveInvalidSavedLandmarks();
 
-        markerGenerator.SetMarkersVisible(true);
-
-        if (compassUI != null && gameManager != null)
-            compassUI.SetActive(!gameManager.IsGamingMode);
-
         ApplyCurrentMode();
 
         IsInitialized = true;

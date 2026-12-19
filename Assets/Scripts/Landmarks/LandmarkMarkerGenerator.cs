@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using TMPro;
+using UnityEngine.XR;
 
 public class LandmarkMarkerGenerator : MonoBehaviour
 {
@@ -55,6 +56,10 @@ public class LandmarkMarkerGenerator : MonoBehaviour
     public bool showNameLabels = true;
     public TMP_FontAsset labelFont;
 
+    [Header("Visibility Control")]
+    [SerializeField] private VRPlayerController vrPlayerController;
+    [SerializeField] private DesktopPlayerController desktopPlayerController;
+
     private readonly List<MarkerInfo> generatedMarkers = new List<MarkerInfo>();
 
     public IReadOnlyList<MarkerInfo> GeneratedMarkers => generatedMarkers;
@@ -67,6 +72,9 @@ public class LandmarkMarkerGenerator : MonoBehaviour
 
     [Tooltip("Vertical distance above the marker, in world units.")]
     public float labelVerticalOffset = 0.1f;
+
+
+    private bool isVR;
 
     private readonly List<Transform> nameLabels = new List<Transform>();
 
@@ -83,6 +91,9 @@ public class LandmarkMarkerGenerator : MonoBehaviour
 
         markersVisible = markersRoot.activeSelf;
 
+        isVR = XRSettings.isDeviceActive;
+        ApplyPlatformVisibility(markersVisible);
+
         if (playerCamera == null && Camera.main != null)
             playerCamera = Camera.main.transform;
 
@@ -91,6 +102,8 @@ public class LandmarkMarkerGenerator : MonoBehaviour
 
     private void LateUpdate()
     {
+        RefreshVRMode();
+
         if (playerCamera == null)
             return;
 
@@ -100,7 +113,9 @@ public class LandmarkMarkerGenerator : MonoBehaviour
                 continue;
 
             Vector3 direction = playerCamera.position - label.position;
-            label.rotation = Quaternion.LookRotation(direction, Vector3.up) * Quaternion.Euler(0f, 180f, 0f);
+
+            label.rotation = Quaternion.LookRotation(direction, Vector3.up)
+                * Quaternion.Euler(0f, 180f, 0f);
         }
     }
 
@@ -449,7 +464,7 @@ public class LandmarkMarkerGenerator : MonoBehaviour
         if (markersRoot != null)
             markersRoot.SetActive(visible);
 
-        //Debug.Log("Landmark markers visible: " + markersVisible);
+        ApplyPlatformVisibility(visible);
     }
 
     private Vector3 AdjustNearbyStarPosition(
@@ -599,5 +614,56 @@ public class LandmarkMarkerGenerator : MonoBehaviour
         info.typeCode = typeCode;
         info.shortDescription = shortDescription;
         info.paragraphDescription = paragraphDescription;
+    }
+
+    private void ApplyPlatformVisibility(bool visible)
+    {
+        if (isVR)
+        {
+            // Hide the PC cursor.
+            if (desktopPlayerController == null)
+                desktopPlayerController =
+                    FindAnyObjectByType<DesktopPlayerController>();
+
+            if (desktopPlayerController != null)
+                desktopPlayerController.SetLandmarkCursorVisible(false);
+
+            // Control the VR right-hand ray.
+            if (vrPlayerController == null)
+                vrPlayerController =
+                    FindAnyObjectByType<VRPlayerController>();
+
+            if (vrPlayerController != null)
+                vrPlayerController.SetLandmarkRayVisible(visible);
+        }
+        else
+        {
+            // Control the PC cursor.
+            if (desktopPlayerController == null)
+                desktopPlayerController =
+                    FindAnyObjectByType<DesktopPlayerController>();
+
+            if (desktopPlayerController != null)
+                desktopPlayerController.SetLandmarkCursorVisible(visible);
+        }
+    }
+
+    private void RefreshVRMode()
+    {
+        bool detectedVR = XRSettings.isDeviceActive;
+
+        if (detectedVR == isVR)
+            return;
+
+        isVR = detectedVR;
+
+        if (isVR && vrPlayerController == null)
+            vrPlayerController = FindAnyObjectByType<VRPlayerController>();
+
+        // Restore the native pointer when leaving VR.
+        if (!isVR && vrPlayerController != null)
+            vrPlayerController.SetLandmarkRayVisible(false);
+
+        ApplyPlatformVisibility(markersVisible);
     }
 }

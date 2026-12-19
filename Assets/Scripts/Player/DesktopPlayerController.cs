@@ -45,9 +45,14 @@ public class DesktopPlayerController : MonoBehaviour
     [SerializeField] private WorldScanWave worldScanWave;
     [SerializeField] private ScanningVolume scanningVolume;
 
+    [Header("Cursor")]
+    [SerializeField] private GameObject cursorCanvas;
+
     // Camera pitch and roll are stored independently.
     private float cameraPitch = 0f;
     private float cameraRoll = 0f;
+
+    private bool landmarkCursorRequestedVisible = false;
 
     private void Start()
     {
@@ -492,6 +497,8 @@ public class DesktopPlayerController : MonoBehaviour
 
         // Synchronize with the current game mode.
         SetGamingMode(gameManager != null && gameManager.IsGamingMode);
+
+        UpdateLandmarkCursorVisibility();
     }
 
     private void OnDisable()
@@ -503,6 +510,9 @@ public class DesktopPlayerController : MonoBehaviour
         }
 
         SetGamingMode(false);
+
+        if (cursorCanvas != null)
+            cursorCanvas.SetActive(false);
     }
 
     private void HandleEnteredGamingMode()
@@ -521,5 +531,21 @@ public class DesktopPlayerController : MonoBehaviour
 
         if (!active && scanningVolume != null)
             scanningVolume.StopScanning();
+    }
+
+    public void SetLandmarkCursorVisible(bool visible)
+    {
+        landmarkCursorRequestedVisible = visible;
+        UpdateLandmarkCursorVisibility();
+    }
+
+    private void UpdateLandmarkCursorVisibility()
+    {
+        if (cursorCanvas != null)
+        {
+            cursorCanvas.SetActive(
+                isActiveAndEnabled && landmarkCursorRequestedVisible
+            );
+        }
     }
 }
