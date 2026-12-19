@@ -53,6 +53,14 @@ public class VRPlayerController : MonoBehaviour
     private LineRenderer nativeRightRayLine;
     private bool originalNativeRayLineEnabled;
 
+    [Header("Game-Scanning")]
+    [SerializeField] private GameManager gameManager;
+    [SerializeField] private WorldScanWave worldScanWave;
+    [SerializeField] private ScanningVolume scanningVolume;
+
+    private bool isGamingMode;
+    private bool scanningVolumeInputActive;
+
     [Header("Dust")]
     public DustSpriteRenderer dustSpriteRenderer;
 
@@ -137,6 +145,18 @@ public class VRPlayerController : MonoBehaviour
 
         rayModeInitialized = true;
         SetRightLandmarkRayMode(landmarksModeActive);
+
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (worldScanWave == null)
+            worldScanWave = FindAnyObjectByType<WorldScanWave>();
+
+        if (scanningVolume == null)
+            scanningVolume = FindAnyObjectByType<ScanningVolume>();
+
+        SubscribeToGameManager();
+        SetGamingMode(gameManager != null && gameManager.IsGamingMode);
     }
 
     private void Update()
@@ -253,22 +273,29 @@ public class VRPlayerController : MonoBehaviour
             origin + direction * selectionRayDistance);
     }
 
-    private void OnDisable()
-    {
-        if (!rayModeInitialized)
-            return;
-
-        // Restore the original XR pointer.
-        SetRightLandmarkRayMode(false);
-    }
-
     private void OnEnable()
     {
-        if (!rayModeInitialized)
-            return;
+        SubscribeToGameManager();
 
-        // Restore the appropriate pointer for the current mode.
-        SetRightLandmarkRayMode(landmarksModeActive);
+        if (gameManager != null)
+            SetGamingMode(gameManager.IsGamingMode);
+
+        if (rayModeInitialized)
+            SetRightLandmarkRayMode(landmarksModeActive);
+    }
+
+    private void OnDisable()
+    {
+        if (gameManager != null)
+        {
+            gameManager.OnEnteredGamingMode -= HandleEnteredGamingMode;
+            gameManager.OnExitedGamingMode -= HandleExitedGamingMode;
+        }
+
+        SetGamingMode(false);
+
+        if (rayModeInitialized)
+            SetRightLandmarkRayMode(false);
     }
 
     private void SetRightLandmarkRayMode(bool enabled)
@@ -399,15 +426,51 @@ public class VRPlayerController : MonoBehaviour
             CommonUsages.gripButton,
             out leftGripPressed);
 
-        if (dustSpriteRenderer != null)
-        {
-            // Left Trigger: cycle dust color schemes.
-            if (leftTriggerPressed && !previousLeftTrigger)
-                dustSpriteRenderer.NextColorScheme();
+        bool leftTriggerDown =
+            leftTriggerPressed && !previousLeftTrigger;
 
-            // Left Grip: cycle dust transparency.
-            if (leftGripPressed && !previousLeftGrip)
-                dustSpriteRenderer.CycleSpriteTransparency();
+        bool leftGripDown =
+            leftGripPressed && !previousLeftGrip;
+
+        if (isGamingMode)
+        {
+            // Left trigger: hold to scan.
+            if (leftTriggerPressed && !scanningVolumeInputActive)
+            {
+                if (scanningVolume != null)
+                {
+                    scanningVolume.StartScanning();
+                    scanningVolumeInputActive = true;
+                }
+            }
+            else if (!leftTriggerPressed && scanningVolumeInputActive)
+            {
+                if (scanningVolume != null)
+                    scanningVolume.StopScanning();
+
+                scanningVolumeInputActive = false;
+            }
+
+            // Left grip: start world scan once per press.
+            if (leftGripDown && worldScanWave != null)
+            {
+                worldScanWave.StartScan();
+            }
+        }
+        else
+        {
+            // Normal controls outside Gaming Mode.
+
+            if (dustSpriteRenderer != null)
+            {
+                // Left trigger: cycle dust color schemes.
+                if (leftTriggerDown)
+                    dustSpriteRenderer.NextColorScheme();
+
+                // Left grip: cycle dust transparency.
+                if (leftGripDown)
+                    dustSpriteRenderer.CycleSpriteTransparency();
+            }
         }
 
         previousLeftTrigger = leftTriggerPressed;
@@ -509,34 +572,42 @@ public class VRPlayerController : MonoBehaviour
         }
     }
 
-    public string GetControls()
+    private void SubscribeToGameManager()
     {
-        return string.Join("\n", new string[]
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (gameManager == null)
+            return;
+
+        // Avoid duplicate subscriptions.
+        gameManager.OnEnteredGamingMode -= HandleEnteredGamingMode;
+        gameManager.OnExitedGamingMode -= HandleExitedGamingMode;
+
+        gameManager.OnEnteredGamingMode += HandleEnteredGamingMode;
+        gameManager.OnExitedGamingMode += HandleExitedGamingMode;
+    }
+
+    private void HandleEnteredGamingMode()
+    {
+        SetGamingMode(true);
+    }
+
+    private void HandleExitedGamingMode()
+    {
+        SetGamingMode(false);
+    }
+
+    private void SetGamingMode(bool active)
+    {
+        isGamingMode = active;
+
+        if (!active)
         {
-        "CONTROLS MENU",
-        "Display controls: Press Left Stick",
+            if (scanningVolume != null)
+                scanningVolume.StopScanning();
 
-        "",
-        "MOVEMENT",
-        "Move / strafe: Left Stick",
-        "Look around: Right Stick",
-        "Move up / down relative to viewing direction: B / A",
-        "Increase / decrease movement speed: Y / X",
-
-        "",
-        "VISUALIZATION",
-        "Cycle star display (level: 10 / 7 / 4 / 2 / none / clusters only): Right Grip",
-        "Show / hide landmarks and orientation (double-click): Right Trigger",
-        "Cycle dust sprite transparency: Left Grip",
-        "Change dust color scheme: Left Trigger",
-
-        "",
-        "INTERACTION",
-        "Select landmark or cluster (single-click): Right Trigger",
-
-        "",
-        "MENU",
-        "Open menu / close current menu: Left Menu Button",
-        });
+            scanningVolumeInputActive = false;
+        }
     }
 }

@@ -435,6 +435,7 @@ def build_android() -> int:
                 break
 
             print(f"Unity exited unexpectedly (exit code {result.returncode}).")
+            print("Try closing unity?")
             print(f"Retrying in {RETRY_DELAY_SECONDS} seconds...")
             time.sleep(RETRY_DELAY_SECONDS)
 

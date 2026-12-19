@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.XR;
 using TMPro;
 
 public class Galactic3DRadar : MonoBehaviour
@@ -13,12 +14,20 @@ public class Galactic3DRadar : MonoBehaviour
     private GameManager subscribedGameManager;
     private bool isGamingMode;
     public Transform viewerCamera;
+    [SerializeField] private Transform leftController;
     [SerializeField] private LandmarkManager landmarkManager;
     [SerializeField] private WorldScanWave worldScanWave;
     [SerializeField] private GameObject toolCanvas;
 
     [Header("Radar Placement")]
-    public Vector3 localPosition = new Vector3(0.25f, -0.2f, 0.85f);
+    [SerializeField]
+    private Vector3 pcLocalPosition =
+        new Vector3(-0.3f, 0f, 0.5f);
+
+    [SerializeField]
+    private Vector3 vrLocalPosition =
+        Vector3.zero;
+
     public float radarRadiusVR = 0.12f;
     public float radarRadiusPC = 0.3f;
 
@@ -57,6 +66,14 @@ public class Galactic3DRadar : MonoBehaviour
 
     [Header("Target UI")]
     [SerializeField] private TextMeshProUGUI targetNameText;
+
+    [Header("VR Target Label")]
+    [SerializeField] private float vrTargetLabelOffset = 0.025f;
+    [SerializeField] private float vrTargetLabelFontSize = 0.4f;
+    [SerializeField] private Color vrTargetLabelColor = Color.white;
+
+    private TextMeshPro vrTargetNameLabel;
+    private bool isVR;
 
     // Objects
     private GameObject radarAnchor;
@@ -101,6 +118,8 @@ public class Galactic3DRadar : MonoBehaviour
 
     private void Awake()
     {
+        isVR = XRSettings.isDeviceActive;
+
         markerBlock = new MaterialPropertyBlock();
         targetBlock = new MaterialPropertyBlock();
 
@@ -110,6 +129,7 @@ public class Galactic3DRadar : MonoBehaviour
 
     private void OnEnable()
     {
+        RefreshVRMode();
         ResolveReferences();
 
         SetGamingMode(
@@ -119,6 +139,8 @@ public class Galactic3DRadar : MonoBehaviour
 
     private void Start()
     {
+        RefreshVRMode();
+
         SetGamingMode(
             gameManager != null && gameManager.IsGamingMode
         );
@@ -167,9 +189,12 @@ public class Galactic3DRadar : MonoBehaviour
 
     private void LateUpdate()
     {
+        RefreshVRMode();
         ResolveReferences();
 
-        if (!isGamingMode || viewerCamera == null)
+        Transform placementReference = GetRadarPlacementReference();
+
+        if (!isGamingMode || viewerCamera == null || placementReference == null)
             return;
 
         if (radarAnchor == null)
@@ -186,8 +211,7 @@ public class Galactic3DRadar : MonoBehaviour
             SelectNextTarget();
         }
 
-        radarAnchor.transform.position =
-            viewerCamera.TransformPoint(localPosition);
+        radarAnchor.transform.position = placementReference.TransformPoint(GetRadarLocalPosition());
 
         radarAnchor.transform.rotation = Quaternion.identity;
 
@@ -198,6 +222,8 @@ public class Galactic3DRadar : MonoBehaviour
             BuildGrid(radius);
             UpdatePlayerMarkerScale(radius);
         }
+
+        UpdateVRTargetLabelPosition(radius);
     }
 
     private void HandleEnteredGamingMode()
@@ -213,9 +239,7 @@ public class Galactic3DRadar : MonoBehaviour
     private void SetGamingMode(bool active)
     {
         isGamingMode = active;
-
-        if (toolCanvas != null)
-            toolCanvas.SetActive(active);
+        UpdatePresentationMode();
 
         if (!active)
         {
@@ -236,9 +260,6 @@ public class Galactic3DRadar : MonoBehaviour
             return;
         }
 
-        if (targetNameText != null)
-            targetNameText.gameObject.SetActive(active);
-
         if (radarAnchor == null)
         {
             if (viewerCamera != null)
@@ -247,7 +268,44 @@ public class Galactic3DRadar : MonoBehaviour
         else
         {
             radarAnchor.SetActive(true);
+
+            if (isVR && vrTargetNameLabel == null)
+                CreateVRTargetLabel(GetRadarRadius());
         }
+
+        UpdatePresentationMode();
+    }
+
+    private void RefreshVRMode()
+    {
+        bool detectedVR = XRSettings.isDeviceActive;
+
+        if (detectedVR == isVR)
+            return;
+
+        isVR = detectedVR;
+        UpdatePresentationMode();
+
+        if (isGamingMode && isVR && radarAnchor != null &&
+            vrTargetNameLabel == null)
+        {
+            CreateVRTargetLabel(GetRadarRadius());
+        }
+    }
+
+    private void UpdatePresentationMode()
+    {
+        // The drawing/tool canvas is only used on PC.
+        if (toolCanvas != null)
+            toolCanvas.SetActive(isGamingMode && !isVR);
+
+        // PC uses the referenced Canvas TextMeshProUGUI label.
+        if (targetNameText != null)
+            targetNameText.gameObject.SetActive(isGamingMode && !isVR);
+
+        // VR uses the 3D TextMeshPro label above the radar globe.
+        if (vrTargetNameLabel != null)
+            vrTargetNameLabel.gameObject.SetActive(isGamingMode && isVR);
     }
 
     private void UnsubscribeFromGameManager()
@@ -267,6 +325,11 @@ public class Galactic3DRadar : MonoBehaviour
     // ==================================================
     // REFERENCES AND EVENTS
     // ==================================================
+
+    private Vector3 GetRadarLocalPosition()
+    {
+        return isVR ? vrLocalPosition : pcLocalPosition;
+    }
 
     private void ResolveReferences()
     {
@@ -314,6 +377,14 @@ public class Galactic3DRadar : MonoBehaviour
                     HandleProgressChanged;
             }
         }
+    }
+
+    private Transform GetRadarPlacementReference()
+    {
+        if (isVR && leftController != null)
+            return leftController;
+
+        return viewerCamera;
     }
 
     private void UnsubscribeFromLandmarkManager()
@@ -399,12 +470,54 @@ public class Galactic3DRadar : MonoBehaviour
 
     private void UpdateTargetLabelText()
     {
-        if (targetNameText == null)
-            return;
-
-        targetNameText.text = currentTarget != null
+        string targetName = currentTarget != null
             ? currentTarget.objectName
             : "";
+
+        if (targetNameText != null)
+            targetNameText.text = targetName;
+
+        if (vrTargetNameLabel != null)
+            vrTargetNameLabel.text = targetName;
+    }
+
+    private void CreateVRTargetLabel(float radius)
+    {
+        if (vrTargetNameLabel != null || radarAnchor == null)
+            return;
+
+        GameObject labelObject = new GameObject("Radar Target Label");
+        labelObject.transform.SetParent(radarAnchor.transform, false);
+
+        vrTargetNameLabel = labelObject.AddComponent<TextMeshPro>();
+        vrTargetNameLabel.alignment = TextAlignmentOptions.Center;
+        vrTargetNameLabel.fontSize = vrTargetLabelFontSize;
+        vrTargetNameLabel.color = vrTargetLabelColor;
+        vrTargetNameLabel.textWrappingMode = TextWrappingModes.NoWrap;
+
+        if (targetNameText != null && targetNameText.font != null)
+            vrTargetNameLabel.font = targetNameText.font;
+
+        vrTargetNameLabel.rectTransform.sizeDelta =
+            new Vector2(0.6f, 0.08f);
+
+        UpdateTargetLabelText();
+        UpdateVRTargetLabelPosition(radius);
+        labelObject.SetActive(isGamingMode && isVR);
+    }
+
+    private void UpdateVRTargetLabelPosition(float radius)
+    {
+        if (vrTargetNameLabel == null || viewerCamera == null)
+            return;
+
+        Transform labelTransform = vrTargetNameLabel.transform;
+
+        labelTransform.localPosition = Vector3.up *
+            (radius + vrTargetLabelOffset);
+
+        // Face the headset while remaining above the radar globe.
+        labelTransform.rotation = viewerCamera.rotation;
     }
 
     // ==================================================
@@ -612,7 +725,9 @@ public class Galactic3DRadar : MonoBehaviour
 
     private void BuildRadar()
     {
-        if (radarAnchor != null || viewerCamera == null)
+        Transform placementReference = GetRadarPlacementReference();
+
+        if (radarAnchor != null || viewerCamera == null || placementReference == null)
             return;
 
         CreateRadarMaterial();
@@ -623,8 +738,7 @@ public class Galactic3DRadar : MonoBehaviour
 
         radarAnchor = new GameObject("Galactic 3D Radar");
 
-        radarAnchor.transform.position =
-            viewerCamera.TransformPoint(localPosition);
+        radarAnchor.transform.position = placementReference.TransformPoint(GetRadarLocalPosition());
 
         radarAnchor.transform.rotation = Quaternion.identity;
 
@@ -634,6 +748,9 @@ public class Galactic3DRadar : MonoBehaviour
         CreatePlayerMarker(radius);
         CreatePulseSphere();
         CreateTargetBlip(radius);
+
+        if (isVR)
+            CreateVRTargetLabel(radius);
     }
 
     [ContextMenu("Rebuild Radar")]

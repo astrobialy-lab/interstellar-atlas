@@ -37,6 +37,10 @@ public class DesktopPlayerController : MonoBehaviour
     [Header("Menu")]
     [SerializeField] private MenuController menuController;
 
+    [Header("Game Mode")]
+    [SerializeField] private GameManager gameManager;
+    private bool isGamingMode;
+
     [Header("Scanning")]
     [SerializeField] private WorldScanWave worldScanWave;
     [SerializeField] private ScanningVolume scanningVolume;
@@ -93,6 +97,8 @@ public class DesktopPlayerController : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        SetGamingMode(gameManager != null && gameManager.IsGamingMode);
     }
 
     private void Update()
@@ -383,7 +389,8 @@ public class DesktopPlayerController : MonoBehaviour
 
     private void HandleScanInput()
     {
-        if (Mouse.current == null)
+        // Scanning controls are only available in Gaming Mode.
+        if (!isGamingMode)
         {
             if (scanningVolume != null)
                 scanningVolume.StopScanning();
@@ -397,6 +404,14 @@ public class DesktopPlayerController : MonoBehaviour
         {
             if (worldScanWave != null)
                 worldScanWave.StartScan();
+        }
+
+        if (Mouse.current == null)
+        {
+            if (scanningVolume != null)
+                scanningVolume.StopScanning();
+
+            return;
         }
 
         // Right click: Start scanning volume.
@@ -464,42 +479,47 @@ public class DesktopPlayerController : MonoBehaviour
         }
     }
 
-    public string GetControls()
+    private void OnEnable()
     {
-        return string.Join("\n", new string[]
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (gameManager != null)
         {
-        "CONTROLS MENU",
-        "Display controls: C",
+            gameManager.OnEnteredGamingMode += HandleEnteredGamingMode;
+            gameManager.OnExitedGamingMode += HandleExitedGamingMode;
+        }
 
-        "",
-        "MOVEMENT",
-        "Move forward / backward: W / S",
-        "Strafe left / right: A / D",
-        "Move up / down: Space / Shift",
-        "Look around: Mouse / Arrow keys",
-        "Roll: Q / E",
-        "Increase / decrease movement speed: = / -",
+        // Synchronize with the current game mode.
+        SetGamingMode(gameManager != null && gameManager.IsGamingMode);
+    }
 
-        "",
-        "VISUALIZATION",
-        "Cycle star display (level: 10 / 7 / 4 / 2 / none / clusters only): 5",
-        "Show / hide landmarks and orientation: 6",
-        "Cycle dust sprite transparency: 3",
-        "Change dust color scheme: 4",
+    private void OnDisable()
+    {
+        if (gameManager != null)
+        {
+            gameManager.OnEnteredGamingMode -= HandleEnteredGamingMode;
+            gameManager.OnExitedGamingMode -= HandleExitedGamingMode;
+        }
 
-        "",
-        "INTERACTION",
-        "Start world scan: F",
-        "Scan volume (hold): Right mouse button",
-        "Select landmark or cluster: Left mouse button",
+        SetGamingMode(false);
+    }
 
-        "",
-        "ADVANCED",
-        "Toggle Stars LOD node bounds: 8",
+    private void HandleEnteredGamingMode()
+    {
+        SetGamingMode(true);
+    }
 
-        "",
-        "MENU",
-        "Open / close menu: Escape",
-        });
+    private void HandleExitedGamingMode()
+    {
+        SetGamingMode(false);
+    }
+
+    private void SetGamingMode(bool active)
+    {
+        isGamingMode = active;
+
+        if (!active && scanningVolume != null)
+            scanningVolume.StopScanning();
     }
 }

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.XR;
 
 public class GalacticOrientationCompass : MonoBehaviour
 {
@@ -11,18 +10,15 @@ public class GalacticOrientationCompass : MonoBehaviour
     [Tooltip("Usually XR Origin / Camera Offset / Main Camera.")]
     public Transform viewerCamera;
 
-    [Tooltip("Assign the Panel that contains your UI and is scaled in VR.")]
+    [Tooltip("Assign the Panel that contains your UI.")]
     public RectTransform uiPanel;
 
     [Header("HUD Placement")]
     [Tooltip("Position relative to the viewer camera.")]
     public Vector3 localPosition = new Vector3(0f, 0f, 1.0f);
 
-    [Tooltip("Overall compass size in VR.")]
-    public float compassScaleVR = 2f;
-
-    [Tooltip("Overall compass size on PC.")]
-    public float compassScalePC = 0.3f;
+    [Tooltip("Overall compass size on both PC and VR.")]
+    public float compassScale = 0.4f;
 
     [Header("Axis Appearance")]
     public float axisLength = 0.16f;
@@ -68,11 +64,6 @@ public class GalacticOrientationCompass : MonoBehaviour
     // 3-5 = axis labels
     private readonly int[] drawOrder = { 0, 1, 2, 3, 4, 5 };
     private readonly float[] drawDepths = new float[6];
-
-    private readonly string[] axisLabelTexts =
-    {
-        "X", "Y", "Z"
-    };
 
     private GameObject compassAnchor;
     private RectTransform compassRect;
@@ -315,13 +306,11 @@ public class GalacticOrientationCompass : MonoBehaviour
 
         compassRect.anchoredPosition = anchorPanel;
 
-        float scale = XRSettings.isDeviceActive ? compassScaleVR : compassScalePC;
-
         float worldAxisLength =
-            Mathf.Max(0f, axisLength) * scale;
+            Mathf.Max(0f, axisLength) * compassScale;
 
         float worldAxisWidth =
-            Mathf.Max(0f, axisWidth) * scale;
+            Mathf.Max(0f, axisWidth) * compassScale;
 
         float panelWidth = 1f;
 
@@ -395,7 +384,7 @@ public class GalacticOrientationCompass : MonoBehaviour
                     ? delta.normalized
                     : Vector2.up;
 
-            float offset = labelOffset * scale;
+            float offset = labelOffset * compassScale;
 
             labelRect.anchoredPosition =
                 delta + projectedDirection * offset;
@@ -403,8 +392,8 @@ public class GalacticOrientationCompass : MonoBehaviour
             // Keep text upright.
             labelRect.localRotation = Quaternion.identity;
 
-            labelRect.sizeDelta = labelBoxSize * scale;
-            label.fontSize = labelFontSize * scale;
+            labelRect.sizeDelta = labelBoxSize * compassScale;
+            label.fontSize = labelFontSize * compassScale;
         }
 
         // Sort lines and labels according to camera-space depth.

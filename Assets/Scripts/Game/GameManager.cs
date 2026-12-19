@@ -36,6 +36,6 @@ public class GameManager : MonoBehaviour
         else
             OnExitedGamingMode?.Invoke();
 
-        Debug.Log($"Gaming Mode: {(enabled ? "Enabled" : "Disabled")}");
+        //Debug.Log($"Gaming Mode: {(enabled ? "Enabled" : "Disabled")}");
     }
 }

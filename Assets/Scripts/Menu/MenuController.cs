@@ -19,6 +19,9 @@ public class MenuController : MonoBehaviour
     public TextMeshProUGUI infoTitleText;
     public TextMeshProUGUI infoBodyText;
 
+    [Header("Controls Canvas")]
+    [SerializeField] private GameObject controlsCanvas;
+
     [Header("Settings Menu")]
     [SerializeField] private Button settingsButton;
     [SerializeField] private Canvas settingsCanvas;
@@ -55,6 +58,9 @@ public class MenuController : MonoBehaviour
         if (infoCanvas != null)
             infoCanvas.SetActive(false);
 
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
+
         if (settingsCanvas != null)
             settingsCanvas.gameObject.SetActive(false);
 
@@ -77,6 +83,7 @@ public class MenuController : MonoBehaviour
         bool clearSelection =
             (menuCanvas != null && menuCanvas.activeInHierarchy) ||
             (infoCanvas != null && infoCanvas.activeInHierarchy) ||
+            (controlsCanvas != null && controlsCanvas.activeInHierarchy) ||
             (starFilterMenu != null && starFilterMenu.IsOpen()) ||
             (clusterFilterMenu != null && clusterFilterMenu.IsOpen()) ||
             (settingsCanvas != null && settingsCanvas.gameObject.activeInHierarchy);
@@ -112,7 +119,7 @@ public class MenuController : MonoBehaviour
 
         if (fastTravelWasOpen &&
             !fastTravelActive &&
-            !menuOpen)
+            !IsAnotherMenuOpen())
         {
             ClearCurrentSelection();
             SetPlayerControlsEnabled(true);
@@ -144,7 +151,14 @@ public class MenuController : MonoBehaviour
             return;
         }
 
-        // Information / Controls
+        // Prepared Controls Canvas
+        if (controlsCanvas != null && controlsCanvas.activeSelf)
+        {
+            CloseControlsMenu();
+            return;
+        }
+
+        // Information / Credits Canvas
         if (infoCanvas != null && infoCanvas.activeSelf)
         {
             CloseInfoMenu();
@@ -234,8 +248,9 @@ public class MenuController : MonoBehaviour
             return;
         }
 
-        // Information screens do not use stick navigation.
-        if (infoCanvas != null && infoCanvas.activeSelf)
+        // Information and Controls screens do not use stick navigation.
+        if ((infoCanvas != null && infoCanvas.activeSelf) ||
+            (controlsCanvas != null && controlsCanvas.activeSelf))
             return;
 
         // Preserve Fast Travel's existing left-stick navigation.
@@ -269,6 +284,9 @@ public class MenuController : MonoBehaviour
         if (infoCanvas != null)
             infoCanvas.SetActive(false);
 
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
+
         if (menuCanvas != null)
             menuCanvas.SetActive(true);
 
@@ -286,6 +304,9 @@ public class MenuController : MonoBehaviour
 
         if (infoCanvas != null)
             infoCanvas.SetActive(false);
+
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
 
         ClearCurrentSelection();
         SetPlayerControlsEnabled(true);
@@ -341,6 +362,9 @@ public class MenuController : MonoBehaviour
             (infoCanvas != null &&
              infoCanvas.activeInHierarchy) ||
 
+            (controlsCanvas != null &&
+             controlsCanvas.activeInHierarchy) ||
+
             (settingsCanvas != null &&
              settingsCanvas.gameObject.activeInHierarchy) ||
 
@@ -359,22 +383,43 @@ public class MenuController : MonoBehaviour
 
     public void ShowControls()
     {
-        string controls = "";
-
-        if (desktopPlayerController != null)
+        if (controlsCanvas == null)
         {
-            controls += desktopPlayerController.GetControls();
+            Debug.LogError(
+                "MenuController: Controls Canvas is not assigned."
+            );
+            return;
         }
 
-        if (vrPlayerController != null)
-        {
-            if (!string.IsNullOrEmpty(controls))
-                controls += "\n\n";
+        menuOpen = false;
+        fastTravelWasOpen = false;
 
-            controls += vrPlayerController.GetControls();
-        }
+        ClearCurrentSelection();
 
-        OpenInfoMenu("Controls", controls);
+        if (menuCanvas != null)
+            menuCanvas.SetActive(false);
+
+        if (infoCanvas != null)
+            infoCanvas.SetActive(false);
+
+        controlsCanvas.SetActive(true);
+
+        SetPlayerControlsEnabled(false);
+
+        Canvas.ForceUpdateCanvases();
+    }
+
+    // Assign this method to the close button on the prepared Controls Canvas.
+    public void CloseControlsMenu()
+    {
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
+
+        ClearCurrentSelection();
+
+        // Avoid enabling gameplay if another menu is still open.
+        if (!IsAnotherMenuOpen())
+            SetPlayerControlsEnabled(true);
     }
 
     public void ShowCredits()
@@ -474,6 +519,9 @@ public class MenuController : MonoBehaviour
         if (menuCanvas != null)
             menuCanvas.SetActive(false);
 
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
+
         if (infoTitleText != null)
             infoTitleText.text = title;
 
@@ -515,6 +563,9 @@ public class MenuController : MonoBehaviour
         if (infoCanvas != null)
             infoCanvas.SetActive(false);
 
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
+
         fastTravelWasOpen = true;
         fastTravelMenu.OpenMenu();
     }
@@ -539,6 +590,9 @@ public class MenuController : MonoBehaviour
         if (infoCanvas != null)
             infoCanvas.SetActive(false);
 
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
+
         starFilterMenu.OpenMenu();
     }
 
@@ -561,6 +615,9 @@ public class MenuController : MonoBehaviour
 
         if (infoCanvas != null)
             infoCanvas.SetActive(false);
+
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
 
         clusterFilterMenu.OpenMenu();
     }
@@ -585,6 +642,9 @@ public class MenuController : MonoBehaviour
 
         if (infoCanvas != null)
             infoCanvas.SetActive(false);
+
+        if (controlsCanvas != null)
+            controlsCanvas.SetActive(false);
 
         settingsCanvas.gameObject.SetActive(true);
 

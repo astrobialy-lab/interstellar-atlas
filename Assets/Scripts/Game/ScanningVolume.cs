@@ -1,12 +1,13 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.XR;
 
 public class ScanningVolume : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private Transform playerCamera;
+    [SerializeField] private Transform leftController;
     [SerializeField] private GameManager gameManager;
     [SerializeField] private LandmarkManager landmarkManager;
 
@@ -72,20 +73,32 @@ public class ScanningVolume : MonoBehaviour
 
     private void Start()
     {
+        Transform scanningReference = GetScanningReference();
+
         if (gameManager == null ||
             landmarkManager == null ||
-            playerCamera == null ||
+            scanningReference == null ||
             lineMaterial == null ||
             planeMaterial == null)
         {
             Debug.LogError(
                 "ScanningVolume: Missing GameManager, LandmarkManager, " +
-                "player camera, or required materials.",
+                "scanning reference (left controller in VR or player camera on PC), " +
+                "or required materials.",
                 this
             );
 
             enabled = false;
             return;
+        }
+
+        if (XRSettings.isDeviceActive && leftController == null)
+        {
+            Debug.LogWarning(
+                "ScanningVolume: No Left Controller assigned. " +
+                "Falling back to the player camera for scanning.",
+                this
+            );
         }
 
         // Create the visual root.
@@ -122,6 +135,18 @@ public class ScanningVolume : MonoBehaviour
 
         if (playerCamera == null && Camera.main != null)
             playerCamera = Camera.main.transform;
+    }
+
+    /// <summary>
+    /// Uses the left controller in VR, and the player camera otherwise.
+    /// If the controller is not assigned in VR, falls back to the camera.
+    /// </summary>
+    private Transform GetScanningReference()
+    {
+        if (XRSettings.isDeviceActive && leftController != null)
+            return leftController;
+
+        return playerCamera;
     }
 
     // ========================================================
@@ -170,10 +195,12 @@ public class ScanningVolume : MonoBehaviour
 
     public void StartScanning()
     {
+        Transform scanningReference = GetScanningReference();
+
         if (!isGamingMode ||
             isScanning ||
             volumeRoot == null ||
-            playerCamera == null)
+            scanningReference == null)
             return;
 
         isScanning = true;
@@ -181,8 +208,9 @@ public class ScanningVolume : MonoBehaviour
 
         volumeRoot.gameObject.SetActive(true);
 
-        // Fix the scanning volume at the current viewing position.
-        UpdateVolumePosition();
+        // Snapshot the current controller position/direction in VR,
+        // or the current camera position/direction on PC.
+        UpdateVolumePosition(scanningReference);
 
         // Reset the scanning plane to the left wall.
         float width = ScaledVolumeSize.x;
@@ -199,12 +227,12 @@ public class ScanningVolume : MonoBehaviour
             volumeRoot.gameObject.SetActive(false);
     }
 
-    private void UpdateVolumePosition()
+    private void UpdateVolumePosition(Transform scanningReference)
     {
         volumeRoot.SetPositionAndRotation(
-            playerCamera.position +
-            playerCamera.forward * distanceInFront,
-            playerCamera.rotation
+            scanningReference.position +
+            scanningReference.forward * distanceInFront,
+            scanningReference.rotation
         );
     }
 

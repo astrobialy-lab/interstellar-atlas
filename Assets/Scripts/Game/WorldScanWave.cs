@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class WorldScanWave : MonoBehaviour
@@ -27,7 +26,6 @@ public class WorldScanWave : MonoBehaviour
     private int colorPropertyId;
 
     private float elapsed;
-
     private Vector3 scanCenter;
 
     private MarkerInfo scanTarget;
@@ -82,10 +80,7 @@ public class WorldScanWave : MonoBehaviour
 
     private void Update()
     {
-        if (!isGamingMode)
-            return;
-
-        if (!IsScanning)
+        if (!isGamingMode || !IsScanning)
             return;
 
         elapsed += Time.deltaTime;
@@ -129,7 +124,7 @@ public class WorldScanWave : MonoBehaviour
         if (!isGamingMode || scanOrigin == null || IsScanning)
             return;
 
-        // Snapshot the player's position.
+        // Always scan from the assigned camera origin.
         scanCenter = scanOrigin.position;
 
         transform.position = scanCenter;
@@ -190,14 +185,7 @@ public class WorldScanWave : MonoBehaviour
             );
 
             if (displayed)
-            {
                 targetDetected = true;
-
-                //Debug.Log(
-                //    "WorldScanWave reached target: " +
-                //    scanTarget.objectName
-                //);
-            }
         }
     }
 
