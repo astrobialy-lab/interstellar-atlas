@@ -29,7 +29,7 @@ MonoBehaviour:
   m_RendererFeatureMap: 16b6f8c2e41b7a28
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
-  postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
+  postProcessData: {fileID: 0}
   m_AssetVersion: 3
   m_PrepassLayerMask:
     serializedVersion: 2
@@ -69,6 +69,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GaiaStarRenderFeature
   m_Active: 1
   compositeShader: {fileID: 4800000, guid: c71ad30eccff3ed47a72058445e390c8, type: 3}
-  glareShader: {fileID: 4800000, guid: 4669d208c16e8194198ca0486b80534e, type: 3}
   finalCompositeShader: {fileID: 4800000, guid: 2b99cb4e47111eb45a87319b26eb4ba2, type: 3}
-  dustDisplayMode: 1
+  starBloomShader: {fileID: 4800000, guid: 08bdeae6030e4fe40a7d53848aa1f036, type: 3}

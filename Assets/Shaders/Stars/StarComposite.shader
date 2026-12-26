@@ -2,470 +2,206 @@ Shader "Hidden/StarComposite"
 {
     SubShader
     {
-        Tags
-        {
-            "RenderPipeline" = "UniversalPipeline"
-        }
+        Tags { "RenderPipeline" = "UniversalPipeline" }
 
+        // Pass 0: reconstruct the visible, direct star image.
         Pass
         {
-            Name "StarBufferToHDR"
-
+            Name "StarBuffersToHDR"
             Blend One Zero
             ZTest Always
             ZWrite Off
             Cull Off
 
             HLSLPROGRAM
-
             #pragma target 4.5
+            #pragma multi_compile_instancing
             #pragma vertex Vert
-            #pragma fragment Frag
-
+            #pragma fragment FragDirect
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-
-            // ========================================================
-            // Live star accumulation
-            // ========================================================
-
             StructuredBuffer<uint> _StarLuminance;
-            StructuredBuffer<uint> _StarColorLuminance;
-
+            StructuredBuffer<uint> _StarDepthColor;
 
             int _Width;
             int _Height;
-
-
             float _StorageScaleInv;
             float _FixedScale;
-
-
             float _ColorMin;
             float _ColorMax;
-
-
-            // ========================================================
-            // Far-star panorama
-            // ========================================================
-
-            TEXTURE2D(_FarStarCache);
-            SAMPLER(sampler_FarStarCache);
-
-            float _FarStarCacheValid;
-
-            float _FarStarCacheOnly;
-
-
-            // ========================================================
-            // Per-eye camera reconstruction
-            // ========================================================
-
-            float4x4 _InvViewProj0;
-            float4x4 _InvViewProj1;
-
-            float4 _EyePosition0;
-            float4 _EyePosition1;
-
-
-            // ========================================================
-            // Fullscreen triangle
-            // ========================================================
 
             struct Attributes
             {
                 uint vertexID : SV_VertexID;
-
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
-
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-
-                float2 ndc : TEXCOORD0;
-
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
-
-            Varyings Vert(
-                Attributes input
-            )
+            Varyings Vert(Attributes input)
             {
                 Varyings output;
-
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
+                float2 uv = float2(
+                    input.vertexID == 1 ? 2.0 : 0.0,
+                    input.vertexID == 2 ? 2.0 : 0.0);
 
-                float2 uv;
-
-                uv.x =
-                    input.vertexID == 1
-                    ? 2.0
-                    : 0.0;
-
-                uv.y =
-                    input.vertexID == 2
-                    ? 2.0
-                    : 0.0;
-
-
-                output.positionCS =
-                    float4(
-                        uv * 2.0 - 1.0,
-                        0.0,
-                        1.0
-                    );
-
-
-                output.ndc =
-                    output.positionCS.xy;
-
-
+                output.positionCS = float4(uv * 2.0 - 1.0, 0.0, 1.0);
                 return output;
             }
 
-
-            // ========================================================
-            // Live star pixel indexing
-            // ========================================================
-
-            uint GetPixelIndex(
-                uint2 pixel,
-                uint eye
-            )
+            float3 GetStarColor(float bpRp)
             {
-                return
-                    (eye * (uint)_Height + pixel.y)
-                    * (uint)_Width
-                    + pixel.x;
-            }
-
-
-            // ========================================================
-            // Star colour
-            // ========================================================
-
-            float3 GetStarColor(
-                float bpRp
-            )
-            {
-                float3 blue =
-                    float3(
-                        0.55,
-                        0.70,
-                        1.00
-                    );
-
-
-                float3 white =
-                    float3(
-                        1.00,
-                        1.00,
-                        1.00
-                    );
-
-
-                float3 orange =
-                    float3(
-                        1.00,
-                        0.55,
-                        0.25
-                    );
-
+                const float3 blue = float3(0.55, 0.70, 1.00);
+                const float3 white = float3(1.00, 1.00, 1.00);
+                const float3 orange = float3(1.00, 0.55, 0.25);
 
                 if (bpRp < 0.8)
                 {
-                    float t =
-                        saturate(
-                            (bpRp + 0.5) / 1.3
-                        );
-
-
-                    return lerp(
-                        blue,
-                        white,
-                        t
-                    );
+                    float t = saturate((bpRp + 0.5) / 1.3);
+                    return lerp(blue, white, t);
                 }
 
-
-                float t =
-                    saturate(
-                        (bpRp - 0.8) / 2.0
-                    );
-
-
-                return lerp(
-                    white,
-                    orange,
-                    t
-                );
+                float t = saturate((bpRp - 0.8) / 2.0);
+                return lerp(white, orange, t);
             }
 
-
-            // ========================================================
-            // World ray reconstruction
-            // ========================================================
-
-            float3 ReconstructWorldRay(
-                float2 ndc,
-                float4x4 inverseViewProj,
-                float3 eyePosition
-            )
+            uint PixelIndex(uint2 pixel, uint eye)
             {
-                float4 clip =
-                    float4(
-                        ndc.x,
-                        ndc.y,
-                        1.0,
-                        1.0
-                    );
-
-
-                float4 worldH =
-                    mul(
-                        inverseViewProj,
-                        clip
-                    );
-
-
-                if (abs(worldH.w) < 1e-6)
-                {
-                    return float3(
-                        0.0,
-                        0.0,
-                        1.0
-                    );
-                }
-
-
-                float3 worldPosition =
-                    worldH.xyz /
-                    worldH.w;
-
-
-                return normalize(
-                    worldPosition -
-                    eyePosition
-                );
+                return (eye * (uint)_Height + pixel.y) * (uint)_Width + pixel.x;
             }
 
-
-            // ========================================================
-            // Equirectangular lookup
-            // ========================================================
-
-            float3 SampleFarStarCache(
-                float3 worldDirection
-            )
-            {
-                float longitude =
-                    atan2(
-                        worldDirection.x,
-                        worldDirection.z
-                    );
-
-
-                float latitude =
-                    asin(
-                        clamp(
-                            worldDirection.y,
-                            -1.0,
-                            1.0
-                        )
-                    );
-
-
-                float2 uv;
-
-
-                uv.x =
-                    longitude /
-                    (2.0 * PI)
-                    + 0.5;
-
-
-                uv.y =
-                    latitude /
-                    PI
-                    + 0.5;
-
-
-                uv.x =
-                    frac(
-                        uv.x
-                    );
-
-
-                uv.y =
-                    saturate(
-                        uv.y
-                    );
-
-
-                return
-                    SAMPLE_TEXTURE2D(
-                        _FarStarCache,
-                        sampler_FarStarCache,
-                        uv
-                    ).rgb;
-            }
-
-
-            // ========================================================
-            // Fragment
-            // ========================================================
-
-            half4 Frag(
-                Varyings input
-            ) : SV_Target
+            half4 FragDirect(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
+                uint eye = (uint)unity_StereoEyeIndex;
+                uint2 pixel = uint2(input.positionCS.xy);
+                if (pixel.x >= (uint)_Width || pixel.y >= (uint)_Height)
+                    return half4(0, 0, 0, 1);
 
-                uint eye =
-                    (uint)unity_StereoEyeIndex;
+                uint index = PixelIndex(pixel, eye);
+                uint luminanceInteger = _StarLuminance[index];
+                if (luminanceInteger == 0)
+                    return half4(0, 0, 0, 1);
 
+                uint packedDepthColor = _StarDepthColor[index];
+                float luminance =
+                    ((float)luminanceInteger / _FixedScale) * _StorageScaleInv;
 
-                uint2 pixel =
-                    uint2(
-                        input.positionCS.xy
-                    );
+                float bpRpNormalized = (float)(packedDepthColor & 0xFFu) / 255.0;
+                float bpRp = lerp(_ColorMin, _ColorMax, saturate(bpRpNormalized));
+                float3 rgb = GetStarColor(bpRp) * luminance;
 
+                return half4(rgb, 1.0);
+            }
+            ENDHLSL
+        }
 
-                if (pixel.x >= (uint)_Width ||
-                    pixel.y >= (uint)_Height)
-                {
-                    return 0;
-                }
+        // Pass 1: build a separate star-only bloom source.
+        // The compute shader extracted bloom per star before 2x2 splatting.
+        Pass
+        {
+            Name "StarBloomSource"
+            Blend One Zero
+            ZTest Always
+            ZWrite Off
+            Cull Off
 
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma multi_compile_instancing
+            #pragma vertex Vert
+            #pragma fragment FragBloom
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-                // ====================================================
-                // Live stars
-                //
-                // Completely disabled in far-cache-only mode.
-                // ====================================================
+            StructuredBuffer<uint> _StarBloomLuminance;
+            StructuredBuffer<uint> _StarDepthColor;
 
-                float3 liveHDR =
-                    float3(
-                        0.0,
-                        0.0,
-                        0.0
-                    );
+            int _Width;
+            int _Height;
+            float _StorageScaleInv;
+            float _FixedScale;
+            float _ColorMin;
+            float _ColorMax;
 
+            struct Attributes
+            {
+                uint vertexID : SV_VertexID;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
 
-                if (_FarStarCacheOnly < 0.5)
-                {
-                    uint index =
-                        GetPixelIndex(
-                            pixel,
-                            eye
-                        );
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
 
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
-                    uint luminanceInteger =
-                        _StarLuminance[index];
+                float2 uv = float2(
+                    input.vertexID == 1 ? 2.0 : 0.0,
+                    input.vertexID == 2 ? 2.0 : 0.0);
 
-
-                    if (luminanceInteger > 0)
-                    {
-                        uint colorInteger =
-                            _StarColorLuminance[index];
-
-
-                        float luminance =
-                            (
-                                (float)luminanceInteger /
-                                _FixedScale
-                            )
-                            *
-                            _StorageScaleInv;
-
-
-                        float bpRpNormalized =
-                            (float)colorInteger /
-                            (float)luminanceInteger;
-
-
-                        float bpRp =
-                            lerp(
-                                _ColorMin,
-                                _ColorMax,
-                                saturate(
-                                    bpRpNormalized
-                                )
-                            );
-
-
-                        float3 starColor =
-                            GetStarColor(
-                                bpRp
-                            );
-
-
-                        liveHDR =
-                            starColor *
-                            luminance;
-                    }
-                }
-
-
-                // ====================================================
-                // Far panorama
-                // ====================================================
-
-                float3 farHDR =
-                    float3(
-                        0.0,
-                        0.0,
-                        0.0
-                    );
-
-
-                if (_FarStarCacheValid > 0.5)
-                {
-                    float4 eyePosition4 =
-                        eye == 0
-                        ? _EyePosition0
-                        : _EyePosition1;
-
-
-                    float4x4 inverseViewProj =
-                        eye == 0
-                        ? _InvViewProj0
-                        : _InvViewProj1;
-
-
-                    float3 worldDirection =
-                        ReconstructWorldRay(
-                            input.ndc,
-                            inverseViewProj,
-                            eyePosition4.xyz
-                        );
-
-
-                    farHDR =
-                        SampleFarStarCache(
-                            worldDirection
-                        );
-                }
-
-
-                // ====================================================
-                // Final star HDR
-                // ====================================================
-
-                return half4(
-                    liveHDR +
-                    farHDR,
-                    1.0
-                );
+                output.positionCS = float4(uv * 2.0 - 1.0, 0.0, 1.0);
+                return output;
             }
 
+            float3 GetStarColor(float bpRp)
+            {
+                const float3 blue = float3(0.55, 0.70, 1.00);
+                const float3 white = float3(1.00, 1.00, 1.00);
+                const float3 orange = float3(1.00, 0.55, 0.25);
+
+                if (bpRp < 0.8)
+                {
+                    float t = saturate((bpRp + 0.5) / 1.3);
+                    return lerp(blue, white, t);
+                }
+
+                float t = saturate((bpRp - 0.8) / 2.0);
+                return lerp(white, orange, t);
+            }
+
+            uint PixelIndex(uint2 pixel, uint eye)
+            {
+                return (eye * (uint)_Height + pixel.y) * (uint)_Width + pixel.x;
+            }
+
+            half4 FragBloom(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                uint eye = (uint)unity_StereoEyeIndex;
+                uint2 pixel = uint2(input.positionCS.xy);
+                if (pixel.x >= (uint)_Width || pixel.y >= (uint)_Height)
+                    return half4(0, 0, 0, 1);
+
+                uint index = PixelIndex(pixel, eye);
+                uint bloomInteger = _StarBloomLuminance[index];
+                if (bloomInteger == 0)
+                    return half4(0, 0, 0, 1);
+
+                uint packedDepthColor = _StarDepthColor[index];
+                float bloomLuminance =
+                    ((float)bloomInteger / _FixedScale) * _StorageScaleInv;
+
+                float bpRpNormalized = (float)(packedDepthColor & 0xFFu) / 255.0;
+                float bpRp = lerp(_ColorMin, _ColorMax, saturate(bpRpNormalized));
+                float3 rgb = GetStarColor(bpRp) * bloomLuminance;
+
+                return half4(rgb, 1.0);
+            }
             ENDHLSL
         }
     }

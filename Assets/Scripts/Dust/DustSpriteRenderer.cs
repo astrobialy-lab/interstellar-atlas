@@ -2,11 +2,10 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 /// <summary>
-/// Draws an offline-generated set of spatial dust billboards with one GPU-instanced draw.
-/// The sprite record's final parameter stores the old pipeline's Gaussian-remapped visual density.
+/// Loads the offline dust billboards and supplies their GPU resources to StarRenderFeature.
+/// The renderer feature draws separate dust-colour, star-transmittance, and landmark-depth passes.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class DustSpriteRenderer : MonoBehaviour
@@ -30,7 +29,6 @@ public sealed class DustSpriteRenderer : MonoBehaviour
     [Header("Sprite Texture")]
     [SerializeField] private Texture2D customSpriteTexture;
     [SerializeField] private float spriteSizeMultiplier = 1.2f;
-
     private const string FileMagic = "DUSTSPR1";
     private const uint FileVersion = 1;
     private const int SpriteStrideBytes = 32;
@@ -44,22 +42,25 @@ public sealed class DustSpriteRenderer : MonoBehaviour
     private static readonly int PlayerPositionId = Shader.PropertyToID("_PlayerPosition");
     private static readonly int ColorSchemeId = Shader.PropertyToID("_ColorScheme");
     private static readonly int SpriteSizeMultiplierId = Shader.PropertyToID("_SpriteSizeMultiplier");
+    private static readonly int StarDepthColorId = Shader.PropertyToID("_StarDepthColor");
+    private static readonly int StarDepthMaxId = Shader.PropertyToID("_StarDepthMax");
+    private static readonly int StarWidthId = Shader.PropertyToID("_StarWidth");
+    private static readonly int StarHeightId = Shader.PropertyToID("_StarHeight");
+    private static readonly int StarEyeCountId = Shader.PropertyToID("_StarEyeCount");
 
-    private int colorScheme = 0;
-
+    private int colorScheme;
     private const int ColorSchemeCount = 6;
 
     // Opacity levels: 0%, 5%, 15%, 40%, 60%, 100%.
     private static readonly float[] SpriteTransparencyLevels = { 0f, 0.05f, 0.15f, 0.40f, 0.60f, 1.0f };
-
     private int spriteTransparencyStepIndex = 2;
     private float spriteTransparencyMultiplier = 0.15f;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SpriteGpuData
     {
-        public Vector4 positionSize; // xyz = world position in pc; w = diameter in pc
-        public Vector4 parameters;   // x = opacity, y = rotation radians, z = aspect ratio, w = density_visual in 0..1
+        public Vector4 positionSize;
+        public Vector4 parameters;
     }
 
     private GraphicsBuffer spriteBuffer;
@@ -68,27 +69,19 @@ public sealed class DustSpriteRenderer : MonoBehaviour
     private Texture2D cloudTexture;
     private MaterialPropertyBlock properties;
     private Bounds worldBounds;
+    private readonly Plane[] frustumPlanes = new Plane[6];
     private int spriteCount;
     private bool enhancedModeEnabled = true;
     private bool loadAttempted;
-    private bool drawLogPrinted;
-    private bool missingCameraWarningPrinted;
-    private bool layerWarningPrinted;
 
     public int SpriteCount => spriteCount;
     public int MaxSpritesToLoad => maxSpritesToLoad;
 
-    /// <summary>Called by GaiaStarRenderFeature when its display mode changes.</summary>
-    public void SetEnhancedMode(bool enabled)
-    {
-        enhancedModeEnabled = enabled;
-    }
+    /// <summary>Called by StarRenderFeature when its display mode changes.</summary>
+    public void SetEnhancedMode(bool enabled) => enhancedModeEnabled = enabled;
 
-    /// <summary>Passes the camera currently being rendered by the star feature.</summary>
-    public void SetTargetCamera(Camera camera)
-    {
-        targetCamera = camera;
-    }
+    /// <summary>Passes the camera currently being rendered by StarRenderFeature.</summary>
+    public void SetTargetCamera(Camera camera) => targetCamera = camera;
 
     private void Awake()
     {
@@ -109,108 +102,80 @@ public sealed class DustSpriteRenderer : MonoBehaviour
             return;
         }
 
-        maxSpritesToLoad = Mathf.Clamp( PlayerPrefs.GetInt(MaxSpritesPreferenceKey, maxSpritesToLoad), 1, GeneratedSpriteCount );
+        maxSpritesToLoad = Mathf.Clamp(
+            PlayerPrefs.GetInt(MaxSpritesPreferenceKey, maxSpritesToLoad),
+            1,
+            GeneratedSpriteCount);
 
         LoadSprites();
     }
 
-    private void LateUpdate()
+    /// <summary>
+    /// Prepares the existing property block for the custom RenderGraph draw.
+    /// No allocation or CPU-side sprite sorting occurs per frame.
+    /// </summary>
+    internal bool TryPrepareRender(
+        Camera camera,
+        GraphicsBuffer starDepthColor,
+        float starDepthMax,
+        int width,
+        int height,
+        int eyeCount,
+        out Mesh mesh,
+        out Material material,
+        out int count,
+        out MaterialPropertyBlock propertyBlock)
     {
-        if (!enhancedModeEnabled ||
-            spriteCount == 0 ||
-            spriteBuffer == null ||
-            spriteMaterial == null ||
-            quadMesh == null)
+        if (camera == null)
+            camera = targetCamera;
+
+        mesh = quadMesh;
+        material = spriteMaterial;
+        count = spriteCount;
+        propertyBlock = properties;
+
+        if (!enhancedModeEnabled || !enabled || spriteCount <= 0 ||
+            spriteBuffer == null || spriteMaterial == null || quadMesh == null ||
+            properties == null || camera == null || starDepthColor == null)
         {
-            return;
+            return false;
         }
 
-        Camera cameraToUse = targetCamera != null ? targetCamera : Camera.main;
-
-        if (cameraToUse == null)
+        // Match the previous camera culling-mask behavior.
+        int layer = gameObject.layer;
+        if ((camera.cullingMask & (1 << layer)) == 0 &&
+            (camera.cullingMask & 1) == 0)
         {
-            if (!missingCameraWarningPrinted)
-            {
-                Debug.LogWarning(
-                    "DustSpriteRenderer: No target camera assigned and Camera.main was not found. " +
-                    "Assign the XR Main Camera to Target Camera.",
-                    this);
-
-                missingCameraWarningPrinted = true;
-            }
-
-            return;
+            return false;
         }
 
-        // Pass the player's position to the shader.
-        // The shader calculates each sprite's orientation independently.
-        Vector3 playerPosition = cameraToUse.transform.position;
-
-        // Ensure the draw uses a layer visible to the camera.
-        int renderLayer = gameObject.layer;
-
-        if ((cameraToUse.cullingMask & (1 << renderLayer)) == 0)
+        // A mono camera has one frustum. In single-pass stereo, the camera component
+        // does not describe the union of both eye frusta, so avoid false culling there.
+        if (eyeCount == 1)
         {
-            if ((cameraToUse.cullingMask & 1) != 0)
-            {
-                renderLayer = 0;
-            }
-            else if (!layerWarningPrinted)
-            {
-                Debug.LogWarning(
-                    "DustSpriteRenderer: The camera culling mask excludes both " +
-                    "the Dust object's layer and Default. Sprite draw may be culled.",
-                    this);
-
-                layerWarningPrinted = true;
-            }
+            GeometryUtility.CalculateFrustumPlanes(camera, frustumPlanes);
+            if (!GeometryUtility.TestPlanesAABB(frustumPlanes, worldBounds))
+                return false;
         }
 
-        properties.SetColor(TintId, spriteTint);
-        properties.SetFloat(OpacityId, opacity * spriteTransparencyMultiplier);
-
+        Vector3 playerPosition = camera.transform.position;
         properties.SetVector(
             PlayerPositionId,
-            new Vector4(
-                playerPosition.x,
-                playerPosition.y,
-                playerPosition.z,
-                1f));
+            new Vector4(playerPosition.x, playerPosition.y, playerPosition.z, 1f));
 
-        RenderParams renderParams = new RenderParams(spriteMaterial)
-        {
-            camera = cameraToUse,
-            worldBounds = worldBounds,
-            matProps = properties,
-            shadowCastingMode = ShadowCastingMode.Off,
-            receiveShadows = false,
-            layer = renderLayer
-        };
-
-        Graphics.RenderMeshPrimitives(
-            renderParams,
-            quadMesh,
-            0,
-            spriteCount);
-
-        if (!drawLogPrinted)
-        {
-            //Debug.Log(
-            //    $"DustSpriteRenderer: submitted {spriteCount:N0} sprites to camera " +
-            //    $"'{cameraToUse.name}'. " +
-            //    $"Bounds center={worldBounds.center}, size={worldBounds.size}, " +
-            //    $"camera position={playerPosition}, " +
-            //    $"far clip={cameraToUse.farClipPlane}, layer={renderLayer}.",
-            //    this);
-
-            drawLogPrinted = true;
-        }
+        properties.SetBuffer(StarDepthColorId, starDepthColor);
+        properties.SetFloat(StarDepthMaxId, starDepthMax);
+        properties.SetInt(StarWidthId, width);
+        properties.SetInt(StarHeightId, height);
+        properties.SetInt(StarEyeCountId, eyeCount);
+        return true;
     }
 
     private void LoadSprites()
     {
         if (loadAttempted)
             return;
+
         loadAttempted = true;
 
         try
@@ -220,7 +185,8 @@ public sealed class DustSpriteRenderer : MonoBehaviour
             {
                 Debug.LogError(
                     $"DustSpriteRenderer: Sprite file not found:\n{path}\n" +
-                    "Run 4_build_dust_sprites.py on the development PC and include the generated file in the app data package.", this);
+                    "Run 4_build_dust_sprites.py on the development PC and include the generated file in the app data package.",
+                    this);
                 return;
             }
 
@@ -246,13 +212,16 @@ public sealed class DustSpriteRenderer : MonoBehaviour
 
                 long expectedLength = 16L + (long)count * SpriteStrideBytes;
                 if (stream.Length != expectedLength)
-                    throw new InvalidDataException($"Invalid sprite file length. Expected {expectedLength} bytes; found {stream.Length}.");
+                    throw new InvalidDataException(
+                        $"Invalid sprite file length. Expected {expectedLength} bytes; found {stream.Length}.");
 
-                // No arbitrary sprite-count cap; this only checks the CLR's array index limit.
                 if (count > int.MaxValue)
                     throw new InvalidDataException($"Sprite count {count} exceeds the supported array-size limit.");
 
-                int spritesToLoad = Mathf.Min((int)count, Mathf.Clamp(maxSpritesToLoad, 1, GeneratedSpriteCount));
+                int spritesToLoad = Mathf.Min(
+                    (int)count,
+                    Mathf.Clamp(maxSpritesToLoad, 1, GeneratedSpriteCount));
+
                 sprites = new SpriteGpuData[spritesToLoad];
                 for (int i = 0; i < sprites.Length; i++)
                 {
@@ -277,25 +246,27 @@ public sealed class DustSpriteRenderer : MonoBehaviour
                     {
                         positionSize = new Vector4(x, y, z, size),
                         parameters = new Vector4(
-                            Mathf.Clamp01(spriteOpacity), rotation,
+                            Mathf.Clamp01(spriteOpacity),
+                            rotation,
                             Mathf.Clamp(aspect, 0.25f, 4f),
                             Mathf.Clamp01(densityVisual))
                     };
 
                     Vector3 center = new Vector3(x, y, z);
-
                     float effectiveSize = size * spriteSizeMultiplier;
                     float maxDimension = effectiveSize * Mathf.Max(1f, aspect);
-
-                    // Bounding radius: 75% of the sprite's largest dimension.
                     float radius = maxDimension * 0.75f;
-
                     min = Vector3.Min(min, center - Vector3.one * radius);
                     max = Vector3.Max(max, center + Vector3.one * radius);
-
                     largestSize = Mathf.Max(largestSize, maxDimension);
                 }
             }
+
+            if (min.x > max.x)
+                throw new InvalidDataException("The sprite file contains no valid positions.");
+
+            worldBounds = new Bounds((min + max) * 0.5f, max - min);
+            worldBounds.Expand(Mathf.Max(largestSize * 2f, 10f));
 
             spriteBuffer = new GraphicsBuffer(
                 GraphicsBuffer.Target.Structured,
@@ -304,12 +275,6 @@ public sealed class DustSpriteRenderer : MonoBehaviour
             spriteBuffer.SetData(sprites);
             spriteCount = sprites.Length;
 
-            if (min.x > max.x)
-                throw new InvalidDataException("The sprite file contains no valid positions.");
-
-            worldBounds = new Bounds((min + max) * 0.5f, max - min);
-            worldBounds.Expand(Mathf.Max(largestSize * 2f, 10f));
-
             CreateQuad();
             CreateCloudTexture();
 
@@ -317,9 +282,9 @@ public sealed class DustSpriteRenderer : MonoBehaviour
             {
                 name = "Dust Spatial Sprite Material",
                 enableInstancing = true,
-                hideFlags = HideFlags.HideAndDontSave
+                hideFlags = HideFlags.HideAndDontSave,
+                renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent
             };
-            spriteMaterial.renderQueue = (int)RenderQueue.Transparent;
 
             properties = new MaterialPropertyBlock();
             properties.SetBuffer(SpriteBufferId, spriteBuffer);
@@ -329,10 +294,6 @@ public sealed class DustSpriteRenderer : MonoBehaviour
             properties.SetFloat(UseCustomSpriteTextureId, customSpriteTexture != null ? 1f : 0f);
             properties.SetFloat(ColorSchemeId, colorScheme);
             properties.SetFloat(SpriteSizeMultiplierId, spriteSizeMultiplier);
-
-            //Debug.Log(
-            //    $"DustSpriteRenderer: Loaded {spriteCount:N0} spatial sprites from {path}. " +
-            //    $"Bounds min={worldBounds.min}, max={worldBounds.max}.", this);
         }
         catch (Exception exception)
         {
@@ -373,8 +334,11 @@ public sealed class DustSpriteRenderer : MonoBehaviour
         }
 
         cloudTexture = new Texture2D(
-            CloudTextureSize, CloudTextureSize,
-            TextureFormat.RGBA32, false, true)
+            CloudTextureSize,
+            CloudTextureSize,
+            TextureFormat.RGBA32,
+            false,
+            true)
         {
             name = "Generated Dust Cloud Mask",
             filterMode = FilterMode.Bilinear,
@@ -408,7 +372,6 @@ public sealed class DustSpriteRenderer : MonoBehaviour
     public void NextColorScheme()
     {
         colorScheme = (colorScheme + 1) % ColorSchemeCount;
-
         if (properties != null)
             properties.SetFloat(ColorSchemeId, colorScheme);
     }
@@ -417,22 +380,30 @@ public sealed class DustSpriteRenderer : MonoBehaviour
     {
         spriteTransparencyStepIndex =
             (spriteTransparencyStepIndex + 1) % SpriteTransparencyLevels.Length;
-
-        spriteTransparencyMultiplier =
-            SpriteTransparencyLevels[spriteTransparencyStepIndex];
+        spriteTransparencyMultiplier = SpriteTransparencyLevels[spriteTransparencyStepIndex];
 
         if (properties != null)
-        {
-            properties.SetFloat(
-                OpacityId,
-                opacity * spriteTransparencyMultiplier);
-        }
+            properties.SetFloat(OpacityId, opacity * spriteTransparencyMultiplier);
     }
 
-    private void OnDestroy()
+    public void SetMaxSpritesToLoad(int value)
     {
+        value = Mathf.Clamp(value, 1, GeneratedSpriteCount);
+        bool changed = value != maxSpritesToLoad;
+        maxSpritesToLoad = value;
+
+        PlayerPrefs.SetInt(MaxSpritesPreferenceKey, value);
+        PlayerPrefs.Save();
+
+        if (!changed || !loadAttempted || !enabled)
+            return;
+
         ReleaseGpuResources();
+        loadAttempted = false;
+        LoadSprites();
     }
+
+    private void OnDestroy() => ReleaseGpuResources();
 
     private void ReleaseGpuResources()
     {
@@ -465,24 +436,5 @@ public sealed class DustSpriteRenderer : MonoBehaviour
         cloudTexture = null;
         properties = null;
         spriteCount = 0;
-    }
-
-    public void SetMaxSpritesToLoad(int value)
-    {
-        value = Mathf.Clamp(value, 1, GeneratedSpriteCount);
-
-        bool changed = value != maxSpritesToLoad;
-        maxSpritesToLoad = value;
-
-        PlayerPrefs.SetInt(MaxSpritesPreferenceKey, value);
-        PlayerPrefs.Save();
-
-        if (!changed || !loadAttempted || !enabled)
-            return;
-
-        // Rebuild the sprite buffer using the new limit.
-        ReleaseGpuResources();
-        loadAttempted = false;
-        LoadSprites();
     }
 }

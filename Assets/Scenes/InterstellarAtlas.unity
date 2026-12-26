@@ -4252,10 +4252,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GaiaStarRasterizer
   rasterizerCompute: {fileID: 7200000, guid: ca147506b25840f4ebed948d26f467e6, type: 3}
   starLoader: {fileID: 586631267}
-  brightnessMultiplier: 1
-  storageScale: 0.0009765625
+  brightnessMultiplier: 300
+  storageScale: 1
   colorMin: -0.5
   colorMax: 3.5
+  starBloomThreshold: 0
+  starBloomSoftKnee: 0.5
+  starBloomIntensity: 0.15
 --- !u!114 &586631267
 MonoBehaviour:
   m_ObjectHideFlags: 0

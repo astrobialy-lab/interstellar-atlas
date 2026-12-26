@@ -308,9 +308,9 @@ public class DesktopPlayerController : MonoBehaviour
         {
             moveSpeed *= speedChangeFactor;
 
-            Debug.Log(
-                $"Movement speed increased to {moveSpeed}"
-            );
+            //Debug.Log(
+            //    $"Movement speed increased to {moveSpeed}"
+            //);
         }
 
         // Minus = decrease movement speed
@@ -318,9 +318,9 @@ public class DesktopPlayerController : MonoBehaviour
         {
             moveSpeed /= speedChangeFactor;
 
-            Debug.Log(
-                $"Movement speed decreased to {moveSpeed}"
-            );
+            //Debug.Log(
+            //    $"Movement speed decreased to {moveSpeed}"
+            //);
         }
 
         // C = display controls
@@ -460,10 +460,10 @@ public class DesktopPlayerController : MonoBehaviour
 
             if (info != null)
             {
-                Debug.Log(
-                    "Selected landmark: " +
-                    info.objectName
-                );
+                //Debug.Log(
+                //    "Selected landmark: " +
+                //    info.objectName
+                //);
 
                 if (markerPopup != null)
                 {
@@ -480,7 +480,7 @@ public class DesktopPlayerController : MonoBehaviour
         }
         else
         {
-            Debug.Log("Raycast hit nothing.");
+            //Debug.Log("Raycast hit nothing.");
         }
     }
 
