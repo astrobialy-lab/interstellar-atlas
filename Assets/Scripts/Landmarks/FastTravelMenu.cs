@@ -1,7 +1,5 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -35,12 +33,53 @@ public class FastTravelMenu : MonoBehaviour
     private readonly List<LandmarkEntry> landmarks = new List<LandmarkEntry>();
     private readonly List<Button> buttons = new List<Button>();
 
+    private Button closeButton;
     private bool stickReleased = true;
     private int ignoreSelectionFrame = -1;
 
     private class LandmarkEntry
     {
         public MarkerInfo marker;
+    }
+
+    private void Awake()
+    {
+        ConnectCloseButton();
+    }
+
+    private void OnDestroy()
+    {
+        if (closeButton != null)
+            closeButton.onClick.RemoveListener(CloseMenu);
+    }
+
+    private void ConnectCloseButton()
+    {
+        if (menuRoot == null)
+            return;
+
+        Transform closeTransform = menuRoot.transform.Find("Panel/Close");
+
+        if (closeTransform == null)
+        {
+            Debug.LogWarning(
+                "FastTravelMenu: Could not find 'Panel/Close' under Menu Root.", this);
+            return;
+        }
+
+        closeButton = closeTransform.GetComponent<Button>();
+
+        if (closeButton == null)
+            closeButton = closeTransform.GetComponentInChildren<Button>(true);
+
+        if (closeButton == null)
+        {
+            Debug.LogWarning(
+                "FastTravelMenu: 'Panel/Close' does not contain a Button component.", this);
+            return;
+        }
+
+        closeButton.onClick.AddListener(CloseMenu);
     }
 
     private IEnumerator Start()

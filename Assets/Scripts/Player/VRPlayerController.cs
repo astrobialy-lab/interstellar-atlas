@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.XR;
 using UnityEngine.XR.Management;
@@ -14,11 +13,6 @@ public class VRPlayerController : MonoBehaviour
     public Transform xrOrigin;
     public Transform headsetCamera;
     public Transform rightControllerTransform;
-
-    [Header("Look Controls")]
-    public float maxLookAngle = 89f;
-    private float smoothedLookPitch = 0f;
-    private float virtualPitch = 0f;
 
     [Header("Stars")]
     public StarsLODLoader starsLodLoader;
@@ -43,7 +37,6 @@ public class VRPlayerController : MonoBehaviour
     public LayerMask landmarkLayerMask = ~0;
     public LineRenderer rightRayLine;
 
-
     [Header("Landmark Mode Ray")]
     [SerializeField] private CurveVisualController rightCurveVisual;
 
@@ -60,6 +53,12 @@ public class VRPlayerController : MonoBehaviour
 
     private bool isGamingMode;
     private bool scanningVolumeInputActive;
+
+    // Landmark display state to restore after Gaming Mode.
+    private bool previousLandmarkMarkersVisible;
+    private bool previousLandmarksModeActive;
+    private bool previousOrientationActive;
+    private bool landmarkDisplayStateSaved;
 
     [Header("Dust")]
     public DustSpriteRenderer dustSpriteRenderer;
@@ -91,8 +90,7 @@ public class VRPlayerController : MonoBehaviour
             return;
         }
 
-        if (landmarkMarkerGenerator == null)
-            landmarkMarkerGenerator = FindAnyObjectByType<LandmarkMarkerGenerator>();
+        ResolveReferences();
 
         // Save the original XR pointer and its Line Renderer.
         if (rightCurveVisual != null)
@@ -134,29 +132,8 @@ public class VRPlayerController : MonoBehaviour
             Debug.LogWarning("Landmark Selection Line Renderer not assigned.");
         }
 
-        if (dustSpriteRenderer == null)
-            dustSpriteRenderer = FindAnyObjectByType<DustSpriteRenderer>();
-
-        if (starsLodLoader == null)
-            starsLodLoader = FindAnyObjectByType<StarsLODLoader>();
-
-        if (starsLODNodesVisualizer == null)
-            starsLODNodesVisualizer = FindAnyObjectByType<StarsLODNodesVisualizer>();
-
-        if (menuController == null)
-            menuController = FindAnyObjectByType<MenuController>();
-
         rayModeInitialized = true;
         SetRightLandmarkRayMode(landmarksModeActive);
-
-        if (gameManager == null)
-            gameManager = FindAnyObjectByType<GameManager>();
-
-        if (worldScanWave == null)
-            worldScanWave = FindAnyObjectByType<WorldScanWave>();
-
-        if (scanningVolume == null)
-            scanningVolume = FindAnyObjectByType<ScanningVolume>();
 
         SubscribeToGameManager();
         SetGamingMode(gameManager != null && gameManager.IsGamingMode);
@@ -187,55 +164,25 @@ public class VRPlayerController : MonoBehaviour
             Mathf.Abs(leftStick.x) > inputDeadzone
                 ? leftStick.x : 0f;
 
-        // Right stick left/right: turn the view horizontally.
+        // Right stick left/right: rotate horizontally around Unity's global Y axis.
         float rawLookTurn =
             Mathf.Abs(rightStick.x) > inputDeadzone
                 ? rightStick.x : 0f;
-
-        // Right stick up/down: tilt the view vertically.
-        float rawLookPitch =
-            Mathf.Abs(rightStick.y) > inputDeadzone
-                ? rightStick.y : 0f;
 
         smoothedTurn = Mathf.Lerp(
             smoothedTurn,
             rawLookTurn,
             turnSmoothing * Time.deltaTime);
 
-        smoothedLookPitch = Mathf.Lerp(
-            smoothedLookPitch,
-            rawLookPitch,
-            turnSmoothing * Time.deltaTime);
-
-        // Rotate around the headset position so the viewer stays in place.
+        // Rotate around the headset position, keeping the viewer in place.
+        // Vector3.up is Unity's global Y axis, so rotation stays in the X-Z plane.
         Transform rotationPivot =
             headsetCamera != null ? headsetCamera : transform;
 
-        // Horizontal rotation around world up.
         transform.RotateAround(
             rotationPivot.position,
             Vector3.up,
             smoothedTurn * turnSpeed * Time.deltaTime);
-
-        // Vertical rotation around the headset's current right axis.
-        float pitchDelta =
-            -smoothedLookPitch * turnSpeed * Time.deltaTime;
-
-        float nextPitch = Mathf.Clamp(
-            virtualPitch + pitchDelta,
-            -maxLookAngle,
-            maxLookAngle);
-
-        pitchDelta = nextPitch - virtualPitch;
-        virtualPitch = nextPitch;
-
-        if (Mathf.Abs(pitchDelta) > 0.0001f)
-        {
-            transform.RotateAround(
-                rotationPivot.position,
-                rotationPivot.right,
-                pitchDelta);
-        }
 
         // Left stick movement follows the headset's direction.
         Transform movementReference =
@@ -278,6 +225,7 @@ public class VRPlayerController : MonoBehaviour
 
     private void OnEnable()
     {
+        ResolveReferences();
         SubscribeToGameManager();
 
         if (gameManager != null)
@@ -299,6 +247,33 @@ public class VRPlayerController : MonoBehaviour
 
         if (rayModeInitialized)
             SetRightLandmarkRayMode(false);
+    }
+
+    private void ResolveReferences()
+    {
+        if (landmarkMarkerGenerator == null)
+            landmarkMarkerGenerator = FindAnyObjectByType<LandmarkMarkerGenerator>();
+
+        if (dustSpriteRenderer == null)
+            dustSpriteRenderer = FindAnyObjectByType<DustSpriteRenderer>();
+
+        if (starsLodLoader == null)
+            starsLodLoader = FindAnyObjectByType<StarsLODLoader>();
+
+        if (starsLODNodesVisualizer == null)
+            starsLODNodesVisualizer = FindAnyObjectByType<StarsLODNodesVisualizer>();
+
+        if (menuController == null)
+            menuController = FindAnyObjectByType<MenuController>();
+
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (worldScanWave == null)
+            worldScanWave = FindAnyObjectByType<WorldScanWave>();
+
+        if (scanningVolume == null)
+            scanningVolume = FindAnyObjectByType<ScanningVolume>();
     }
 
     private void SetRightLandmarkRayMode(bool enabled)
@@ -463,7 +438,6 @@ public class VRPlayerController : MonoBehaviour
         else
         {
             // Normal controls outside Gaming Mode.
-
             if (dustSpriteRenderer != null)
             {
                 // Left trigger: cycle dust color schemes.
@@ -510,7 +484,9 @@ public class VRPlayerController : MonoBehaviour
             rightTriggerDoubleClickWindow)
         {
             rightTriggerSingleClickPending = false;
-            ToggleLandmarksAndOrientation();
+
+            if (!isGamingMode)
+                ToggleLandmarksAndOrientation();
         }
         else
         {
@@ -522,6 +498,10 @@ public class VRPlayerController : MonoBehaviour
 
     private void ToggleLandmarksAndOrientation()
     {
+        // Landmark display mode is locked on while Gaming Mode is active.
+        if (isGamingMode)
+            return;
+
         bool showLandmarks = !landmarksModeActive;
 
         if (landmarkMarkerGenerator != null)
@@ -577,8 +557,7 @@ public class VRPlayerController : MonoBehaviour
 
     private void SubscribeToGameManager()
     {
-        if (gameManager == null)
-            gameManager = FindAnyObjectByType<GameManager>();
+        ResolveReferences();
 
         if (gameManager == null)
             return;
@@ -603,10 +582,30 @@ public class VRPlayerController : MonoBehaviour
 
     private void SetGamingMode(bool active)
     {
-        isGamingMode = active;
-
-        if (!active)
+        if (active)
         {
+            if (!isGamingMode)
+                SaveLandmarkDisplayState();
+
+            isGamingMode = true;
+
+            // Gaming Mode always uses the landmark display mode.
+            if (landmarkMarkerGenerator != null)
+                landmarkMarkerGenerator.SetMarkersVisible(true);
+
+            SetLandmarkRayVisible(true);
+
+            if (orientation != null)
+                orientation.SetActive(true);
+        }
+        else
+        {
+            bool wasGamingMode = isGamingMode;
+            isGamingMode = false;
+
+            if (wasGamingMode)
+                RestoreLandmarkDisplayState();
+
             if (scanningVolume != null)
                 scanningVolume.StopScanning();
 
@@ -614,8 +613,42 @@ public class VRPlayerController : MonoBehaviour
         }
     }
 
+    private void SaveLandmarkDisplayState()
+    {
+        previousLandmarkMarkersVisible =
+            landmarkMarkerGenerator != null &&
+            landmarkMarkerGenerator.markersRoot != null &&
+            landmarkMarkerGenerator.markersRoot.activeSelf;
+
+        previousLandmarksModeActive = landmarksModeActive;
+        previousOrientationActive =
+            orientation != null && orientation.activeSelf;
+
+        landmarkDisplayStateSaved = true;
+    }
+
+    private void RestoreLandmarkDisplayState()
+    {
+        if (!landmarkDisplayStateSaved)
+            return;
+
+        if (landmarkMarkerGenerator != null)
+            landmarkMarkerGenerator.SetMarkersVisible(previousLandmarkMarkersVisible);
+
+        SetLandmarkRayVisible(previousLandmarksModeActive);
+
+        if (orientation != null)
+            orientation.SetActive(previousOrientationActive);
+
+        landmarkDisplayStateSaved = false;
+    }
+
     public void SetLandmarkRayVisible(bool visible)
     {
+        // Prevent other callers from disabling the landmark ray during Gaming Mode.
+        if (isGamingMode && !visible)
+            return;
+
         landmarksModeActive = visible;
 
         if (rayModeInitialized)

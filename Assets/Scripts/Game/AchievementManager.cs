@@ -1,10 +1,10 @@
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR;
 
 public class AchievementManager : MonoBehaviour
 {
@@ -21,17 +21,26 @@ public class AchievementManager : MonoBehaviour
 
     [Header("References")]
     [SerializeField] private LandmarkManager landmarkManager;
+    [SerializeField] private GameManager gameManager;
+
+    private GameManager subscribedGameManager;
+    private bool isGamingMode;
+    private bool isVR;
 
     [Header("UI")]
-    [Tooltip("The permanently active Achievement Canvas.")]
+    [Tooltip("The root of the Achievement Canvas. It is only active in gaming mode.")]
     [SerializeField] private RectTransform uiRoot;
 
     [Tooltip("The existing certificate panel. Initially disabled.")]
     [SerializeField] private RectTransform bannerRoot;
 
-    [Tooltip("Empty RectTransform marking the permanent medal position.")]
-    [SerializeField] private RectTransform medalCornerTarget;
+    [Tooltip("The UI object that holds the permanent achievement badge.")]
+    [SerializeField] private RectTransform medalCorner;
     [SerializeField] private TMP_Text landmarkProgressText;
+
+    [Header("Medal Corner Position")]
+    [SerializeField] private Vector2 pcMedalCornerPosition = new Vector2(-30f, -30f);
+    [SerializeField] private Vector2 vrMedalCornerPosition = new Vector2(-100f, -100f);
 
     // ========================================================
     // STAR BURST
@@ -128,7 +137,7 @@ public class AchievementManager : MonoBehaviour
     }
 
     // ========================================================
-    // INITIALIZATION
+    // LIFECYCLE
     // ========================================================
 
     private void Awake()
@@ -138,32 +147,55 @@ public class AchievementManager : MonoBehaviour
 
         LoadAchievements();
 
-        if (bannerRoot == null)
-            return;
+        isVR = XRSettings.isDeviceActive;
+        UpdateMedalCornerPosition();
 
-        originalBannerScale = bannerRoot.localScale;
+        if (bannerRoot != null)
+        {
+            originalBannerScale = bannerRoot.localScale;
 
-        bannerCanvasGroup = bannerRoot.GetComponent<CanvasGroup>();
+            bannerCanvasGroup = bannerRoot.GetComponent<CanvasGroup>();
 
-        if (bannerCanvasGroup == null)
-            bannerCanvasGroup = bannerRoot.gameObject.AddComponent<CanvasGroup>();
+            if (bannerCanvasGroup == null)
+                bannerCanvasGroup = bannerRoot.gameObject.AddComponent<CanvasGroup>();
 
-        bannerCanvasGroup.interactable = false;
-        bannerCanvasGroup.blocksRaycasts = false;
-        bannerCanvasGroup.alpha = 1f;
+            bannerCanvasGroup.interactable = false;
+            bannerCanvasGroup.blocksRaycasts = false;
+            bannerCanvasGroup.alpha = 1f;
 
-        FindBannerText();
+            FindBannerText();
 
-        sparkleSourceRect = FindSparkleSourceRect();
+            sparkleSourceRect = FindSparkleSourceRect();
 
-        bannerRoot.gameObject.SetActive(false);
+            bannerRoot.gameObject.SetActive(false);
+        }
 
         if (sparkleLayer != null)
             ConfigureSparkleLayer();
+
+        // The Achievement Canvas is controlled by the current game mode.
+        if (uiRoot != null)
+            uiRoot.gameObject.SetActive(false);
+    }
+
+    private void OnEnable()
+    {
+        ResolveGameManager();
+
+        SetGamingMode(
+            gameManager != null && gameManager.IsGamingMode
+        );
     }
 
     private IEnumerator Start()
     {
+        // Resolve again in case the manager was not available during OnEnable.
+        ResolveGameManager();
+
+        SetGamingMode(
+            gameManager != null && gameManager.IsGamingMode
+        );
+
         if (landmarkManager == null)
         {
             Debug.LogError("AchievementManager: LandmarkManager not found.");
@@ -194,8 +226,28 @@ public class AchievementManager : MonoBehaviour
         );
     }
 
+    private void Update()
+    {
+        // XR can become active after Awake, so keep the corner position in sync.
+        bool detectedVR = XRSettings.isDeviceActive;
+
+        if (detectedVR == isVR)
+            return;
+
+        isVR = detectedVR;
+        UpdateMedalCornerPosition();
+    }
+
+    private void OnDisable()
+    {
+        UnsubscribeFromGameManager();
+        SetGamingMode(false);
+    }
+
     private void OnDestroy()
     {
+        UnsubscribeFromGameManager();
+
         if (landmarkManager != null)
         {
             landmarkManager.OnProgressChanged -= HandleProgressChanged;
@@ -206,6 +258,77 @@ public class AchievementManager : MonoBehaviour
             StopCoroutine(sparkleRoutine);
 
         ClearSparkles();
+    }
+
+    // ========================================================
+    // GAME MODE
+    // ========================================================
+
+    private void ResolveGameManager()
+    {
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (gameManager == subscribedGameManager)
+            return;
+
+        UnsubscribeFromGameManager();
+
+        if (gameManager == null)
+            return;
+
+        subscribedGameManager = gameManager;
+
+        subscribedGameManager.OnEnteredGamingMode += HandleEnteredGamingMode;
+        subscribedGameManager.OnExitedGamingMode += HandleExitedGamingMode;
+    }
+
+    private void UnsubscribeFromGameManager()
+    {
+        if (subscribedGameManager != null)
+        {
+            subscribedGameManager.OnEnteredGamingMode -= HandleEnteredGamingMode;
+            subscribedGameManager.OnExitedGamingMode -= HandleExitedGamingMode;
+        }
+
+        subscribedGameManager = null;
+    }
+
+    private void HandleEnteredGamingMode()
+    {
+        SetGamingMode(true);
+    }
+
+    private void HandleExitedGamingMode()
+    {
+        SetGamingMode(false);
+    }
+
+    private void SetGamingMode(bool active)
+    {
+        isGamingMode = active;
+        UpdateMedalCornerPosition();
+
+        if (uiRoot != null && uiRoot.gameObject.activeSelf != active)
+            uiRoot.gameObject.SetActive(active);
+
+        // Achievements earned outside gaming mode remain queued until it is entered.
+        if (active &&
+            uiInitialized &&
+            pendingAchievements.Count > 0 &&
+            achievementRoutine == null)
+        {
+            achievementRoutine = StartCoroutine(PlayQueuedAchievements());
+        }
+    }
+
+    private void UpdateMedalCornerPosition()
+    {
+        if (medalCorner == null)
+            return;
+
+        medalCorner.anchoredPosition =
+            isVR ? vrMedalCornerPosition : pcMedalCornerPosition;
     }
 
     // ========================================================
@@ -228,9 +351,9 @@ public class AchievementManager : MonoBehaviour
             valid = false;
         }
 
-        if (medalCornerTarget == null)
+        if (medalCorner == null)
         {
-            Debug.LogError("AchievementManager: Medal Corner Target is missing.");
+            Debug.LogError("AchievementManager: Medal Corner is missing.");
             valid = false;
         }
 
@@ -264,6 +387,9 @@ public class AchievementManager : MonoBehaviour
         titleText = null;
         descriptionText = null;
 
+        if (bannerRoot == null)
+            return;
+
         TMP_Text[] texts = bannerRoot.GetComponentsInChildren<TMP_Text>(true);
 
         foreach (TMP_Text text in texts)
@@ -284,8 +410,7 @@ public class AchievementManager : MonoBehaviour
         if (landmarkProgressText == null)
             return;
 
-        landmarkProgressText.text =
-            $"{unlocked} / {total}";
+        landmarkProgressText.text = $"{unlocked} / {total}";
     }
 
     private void HandleProgressChanged(int unlocked, int total)
@@ -298,8 +423,6 @@ public class AchievementManager : MonoBehaviour
     {
         if (total <= 0)
             return;
-
-        //Debug.Log($"[Achievements] Landmarks unlocked: {unlocked}/{total} ({(float)unlocked / total * 100f:F2}%)");
 
         float percentage = (float)unlocked / total * 100f;
         bool changed = false;
@@ -321,7 +444,7 @@ public class AchievementManager : MonoBehaviour
 
         SaveAchievements();
 
-        if (achievementRoutine == null && uiInitialized)
+        if (isGamingMode && achievementRoutine == null && uiInitialized)
             achievementRoutine = StartCoroutine(PlayQueuedAchievements());
     }
 
@@ -333,6 +456,10 @@ public class AchievementManager : MonoBehaviour
     {
         while (pendingAchievements.Count > 0)
         {
+            // Do not consume queued achievements while the canvas is hidden.
+            while (!isGamingMode)
+                yield return null;
+
             int milestone = pendingAchievements.Dequeue();
 
             yield return ShowAchievement(milestone);
@@ -349,7 +476,7 @@ public class AchievementManager : MonoBehaviour
 
     private IEnumerator ShowAchievement(int milestone)
     {
-        if (!uiInitialized)
+        if (!uiInitialized || !isGamingMode)
             yield break;
 
         GameObject badgePrefab = GetBadgePrefab(milestone);
@@ -381,7 +508,6 @@ public class AchievementManager : MonoBehaviour
             movingBadge = null;
 
             bannerRoot.gameObject.SetActive(false);
-
             yield break;
         }
 
@@ -407,7 +533,6 @@ public class AchievementManager : MonoBehaviour
             ClearSparkles();
         }
 
-        // Both animations start in this frame.
         sparkleRoutine = StartCoroutine(PlaySparkles(titleText.color));
 
         float elapsed = 0f;
@@ -455,8 +580,8 @@ public class AchievementManager : MonoBehaviour
         Vector3 startScale = badgeRect.localScale;
         Vector3 targetScale = prefabScale * badgeCornerScaleMultiplier;
 
-        Vector3 targetPosition = medalCornerTarget.position;
-        Quaternion targetRotation = medalCornerTarget.rotation;
+        Vector3 targetPosition = medalCorner.position;
+        Quaternion targetRotation = medalCorner.rotation;
 
         elapsed = 0f;
 
@@ -506,6 +631,9 @@ public class AchievementManager : MonoBehaviour
         badgeRect.position = targetPosition;
         badgeRect.localScale = targetScale;
         badgeRect.rotation = targetRotation;
+
+        // The badge has reached the MedalCorner. Make it a child of that object.
+        badgeRect.SetParent(medalCorner, true);
 
         if (currentCornerBadge != null)
             Destroy(currentCornerBadge);
@@ -564,7 +692,6 @@ public class AchievementManager : MonoBehaviour
 
         // Temporarily use the banner's full size to calculate star paths.
         Vector3 animatedBannerScale = bannerRoot.localScale;
-
         bannerRoot.localScale = originalBannerScale;
 
         RectTransform sourceRect = sparkleSourceRect != null
@@ -576,7 +703,6 @@ public class AchievementManager : MonoBehaviour
         bannerRoot.localScale = animatedBannerScale;
 
         int count = Mathf.Max(1, starCount);
-
         List<StarParticle> particles = new List<StarParticle>(count);
 
         // ----------------------------------------------------
@@ -615,14 +741,12 @@ public class AchievementManager : MonoBehaviour
                 )
             );
 
-            Vector2 edgePosition =
-                startPosition + direction * distanceToEdge;
+            Vector2 edgePosition = startPosition + direction * distanceToEdge;
 
             float extraTravel = sparkleExtraTravel *
                 UnityEngine.Random.Range(0.75f, 1.25f);
 
-            Vector2 endPosition =
-                edgePosition + direction * extraTravel;
+            Vector2 endPosition = edgePosition + direction * extraTravel;
 
             // Create the UI star.
             GameObject starObject = new GameObject(
@@ -633,16 +757,13 @@ public class AchievementManager : MonoBehaviour
             );
 
             starObject.transform.SetParent(sparkleLayer, false);
-
             activeSparkles.Add(starObject);
 
-            RectTransform starRect =
-                starObject.GetComponent<RectTransform>();
+            RectTransform starRect = starObject.GetComponent<RectTransform>();
 
             starRect.anchorMin = new Vector2(0.5f, 0.5f);
             starRect.anchorMax = new Vector2(0.5f, 0.5f);
             starRect.pivot = new Vector2(0.5f, 0.5f);
-
             starRect.anchoredPosition = startPosition;
 
             float size = UnityEngine.Random.Range(
@@ -652,8 +773,7 @@ public class AchievementManager : MonoBehaviour
 
             starRect.sizeDelta = new Vector2(size, size);
 
-            float initialRotation =
-                UnityEngine.Random.Range(0f, 360f);
+            float initialRotation = UnityEngine.Random.Range(0f, 360f);
 
             starRect.localRotation = Quaternion.Euler(
                 0f,
@@ -662,7 +782,6 @@ public class AchievementManager : MonoBehaviour
             );
 
             Image image = starObject.GetComponent<Image>();
-
             image.sprite = UnityEngine.Random.value < 0.5f
                 ? sparkleSprite
                 : starSprite;
@@ -695,7 +814,6 @@ public class AchievementManager : MonoBehaviour
         while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
-
             float t = Mathf.Clamp01(elapsed / duration);
 
             // Outward movement with a quick initial burst.
@@ -729,30 +847,23 @@ public class AchievementManager : MonoBehaviour
                 if (particle.rect == null || particle.image == null)
                     continue;
 
-                // Move independently from the banner.
                 particle.rect.anchoredPosition = Vector2.LerpUnclamped(
                     particle.startPosition,
                     particle.endPosition,
                     movement
                 );
 
-                // Rotate while flying outward.
                 particle.rect.localRotation = Quaternion.Euler(
                     0f,
                     0f,
-                    particle.initialRotation +
-                    particle.rotationSpeed * elapsed
+                    particle.initialRotation + particle.rotationSpeed * elapsed
                 );
 
-                // Pop, bounce, and gradually shrink.
                 float scale = scaleIn * bounce * scaleOut;
-
                 particle.rect.localScale = Vector3.one * scale;
 
-                // Fade out only at the end.
                 Color color = particle.color;
                 color.a *= fadeOut;
-
                 particle.image.color = color;
             }
 
@@ -764,12 +875,14 @@ public class AchievementManager : MonoBehaviour
         // ----------------------------------------------------
 
         ClearSparkles();
-
         sparkleRoutine = null;
     }
 
     private RectTransform FindSparkleSourceRect()
     {
+        if (bannerRoot == null)
+            return null;
+
         RectTransform[] rects =
             bannerRoot.GetComponentsInChildren<RectTransform>(true);
 
@@ -792,11 +905,9 @@ public class AchievementManager : MonoBehaviour
     private Rect GetRectInSparkleLayerSpace(RectTransform source)
     {
         Vector3[] worldCorners = new Vector3[4];
-
         source.GetWorldCorners(worldCorners);
 
-        Vector3 first =
-            sparkleLayer.InverseTransformPoint(worldCorners[0]);
+        Vector3 first = sparkleLayer.InverseTransformPoint(worldCorners[0]);
 
         float minX = first.x;
         float maxX = first.x;
@@ -805,8 +916,7 @@ public class AchievementManager : MonoBehaviour
 
         for (int i = 1; i < worldCorners.Length; i++)
         {
-            Vector3 local =
-                sparkleLayer.InverseTransformPoint(worldCorners[i]);
+            Vector3 local = sparkleLayer.InverseTransformPoint(worldCorners[i]);
 
             minX = Mathf.Min(minX, local.x);
             maxX = Mathf.Max(maxX, local.x);
@@ -892,7 +1002,7 @@ public class AchievementManager : MonoBehaviour
         if (badgePrefab == null)
             return;
 
-        currentCornerBadge = Instantiate(badgePrefab, uiRoot, false);
+        currentCornerBadge = Instantiate(badgePrefab, medalCorner, false);
 
         RectTransform badgeRect =
             currentCornerBadge.GetComponent<RectTransform>();
@@ -906,8 +1016,8 @@ public class AchievementManager : MonoBehaviour
 
         Vector3 prefabScale = badgeRect.localScale;
 
-        badgeRect.position = medalCornerTarget.position;
-        badgeRect.rotation = medalCornerTarget.rotation;
+        badgeRect.position = medalCorner.position;
+        badgeRect.rotation = medalCorner.rotation;
         badgeRect.localScale = prefabScale * badgeCornerScaleMultiplier;
     }
 

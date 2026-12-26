@@ -1,31 +1,24 @@
 # TODO:
 
-- the cursor point is rendered on top of the achievenemt, move it to back, or move achievenemt to front
-- the x,y,z and HUD display is infront of canvases, move them behind or disable (both pc and VR)
-
-- shorten the landmarks names:
-- use special characters instead of "zeta"
-- use short aliases instead of names
-- remove "association" (for example acorpius and taurus scosend)
-
-- the camera rotates wrongly in VR, make it rotate only left right, without up-down
-
-- in gaming mode always discplay landmarks (disable the coords mode)
-
-- add options to close the menu easier (an X button?)
-
-- in VR move the achievement badge closer to center
-- disable achievement badge + landmark counter when not gaming mode
-
-- enable gaming mode should be in menu instead of settings
+- the x,y,z and HUD display is infront of canvases, move them behind or disable for VR
 
 - fix presentation
 
+# CHECK LATER
+
+- the camera rotates wrongly in VR, make it rotate only left right, without up-down
+- in VR move the achievement badge closer to center
 
 # DONE:
 
 - changed shaders of stars + dust + landmarks
 - turned clusters into shaders as stars
+- shorter landmarks names
+- disable achievement badge + landmark counter when not gaming mode
+- in gaming mode always discplay landmarks (disable the coords mode)
+- the cursor point is rendered on top of the achievenemt, move it to back, or move achievenemt to front
+- add options to close the menu easier (an X button?)
+- enable gaming mode should be in menu instead of settings
 
 # BONUS:
 

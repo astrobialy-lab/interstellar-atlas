@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.XR.Management;
 
 public class DesktopPlayerController : MonoBehaviour
 {
@@ -40,6 +39,8 @@ public class DesktopPlayerController : MonoBehaviour
     [Header("Game Mode")]
     [SerializeField] private GameManager gameManager;
     private bool isGamingMode;
+    private bool previousLandmarkVisibility;
+    private bool hasSavedLandmarkVisibility;
 
     [Header("Scanning")]
     [SerializeField] private WorldScanWave worldScanWave;
@@ -69,19 +70,13 @@ public class DesktopPlayerController : MonoBehaviour
         }
 
         if (starsLodLoader == null)
-        {
             starsLodLoader = FindAnyObjectByType<StarsLODLoader>();
-        }
 
         if (dustSpriteRenderer == null)
-        {
             dustSpriteRenderer = FindAnyObjectByType<DustSpriteRenderer>();
-        }
 
         if (cameraTransform == null && Camera.main != null)
-        {
             cameraTransform = Camera.main.transform;
-        }
 
         if (starsLODNodesVisualizer == null)
         {
@@ -89,10 +84,14 @@ public class DesktopPlayerController : MonoBehaviour
                 FindAnyObjectByType<StarsLODNodesVisualizer>();
         }
 
-        if (menuController == null)
+        if (landmarkMarkerGenerator == null)
         {
-            menuController = FindAnyObjectByType<MenuController>();
+            landmarkMarkerGenerator =
+                FindAnyObjectByType<LandmarkMarkerGenerator>();
         }
+
+        if (menuController == null)
+            menuController = FindAnyObjectByType<MenuController>();
 
         if (worldScanWave == null)
             worldScanWave = FindAnyObjectByType<WorldScanWave>();
@@ -305,32 +304,15 @@ public class DesktopPlayerController : MonoBehaviour
     {
         // Equals = increase movement speed
         if (Keyboard.current.equalsKey.wasPressedThisFrame)
-        {
             moveSpeed *= speedChangeFactor;
-
-            //Debug.Log(
-            //    $"Movement speed increased to {moveSpeed}"
-            //);
-        }
 
         // Minus = decrease movement speed
         if (Keyboard.current.minusKey.wasPressedThisFrame)
-        {
             moveSpeed /= speedChangeFactor;
 
-            //Debug.Log(
-            //    $"Movement speed decreased to {moveSpeed}"
-            //);
-        }
-
         // C = display controls
-        if (Keyboard.current.cKey.wasPressedThisFrame)
-        {
-            if (menuController != null)
-            {
-                menuController.ShowControls();
-            }
-        }
+        if (Keyboard.current.cKey.wasPressedThisFrame && menuController != null)
+            menuController.ShowControls();
 
         // Left mouse click = select landmark
         if (Mouse.current != null &&
@@ -340,55 +322,42 @@ public class DesktopPlayerController : MonoBehaviour
         }
 
         // 3 = cycle dust sprite transparency
-        if (Keyboard.current.digit3Key.wasPressedThisFrame)
+        if (Keyboard.current.digit3Key.wasPressedThisFrame &&
+            dustSpriteRenderer != null)
         {
-            if (dustSpriteRenderer != null)
-            {
-                dustSpriteRenderer.CycleSpriteTransparency();
-            }
+            dustSpriteRenderer.CycleSpriteTransparency();
         }
 
         // 4 = cycle dust color schemes
-        if (Keyboard.current.digit4Key.wasPressedThisFrame)
+        if (Keyboard.current.digit4Key.wasPressedThisFrame &&
+            dustSpriteRenderer != null)
         {
-            if (dustSpriteRenderer != null)
-            {
-                dustSpriteRenderer.NextColorScheme();
-            }
+            dustSpriteRenderer.NextColorScheme();
         }
 
         // 5 = cycle star LOD modes and clusters-only mode
-        if (Keyboard.current.digit5Key.wasPressedThisFrame)
+        if (Keyboard.current.digit5Key.wasPressedThisFrame &&
+            starsLodLoader != null)
         {
-            if (starsLodLoader != null)
-            {
-                starsLodLoader.CycleStarDisplayMode();
-            }
+            starsLodLoader.CycleStarDisplayMode();
         }
 
-        // 6 = toggle landmark markers and Orientation
-        if (Keyboard.current.digit6Key.wasPressedThisFrame)
+        // 6 = toggle landmark markers and Orientation.
+        // Locked during Gaming Mode, where landmark markers must remain visible.
+        if (!isGamingMode && Keyboard.current.digit6Key.wasPressedThisFrame)
         {
             if (landmarkMarkerGenerator != null)
-            {
                 landmarkMarkerGenerator.ToggleMarkers();
-            }
 
             if (orientation != null)
-            {
-                orientation.SetActive(
-                    !orientation.activeSelf
-                );
-            }
+                orientation.SetActive(!orientation.activeSelf);
         }
 
         // 8 = toggle Stars LOD node bounds
-        if (Keyboard.current.digit8Key.wasPressedThisFrame)
+        if (Keyboard.current.digit8Key.wasPressedThisFrame &&
+            starsLODNodesVisualizer != null)
         {
-            if (starsLODNodesVisualizer != null)
-            {
-                starsLODNodesVisualizer.RefreshBounds();
-            }
+            starsLODNodesVisualizer.RefreshBounds();
         }
     }
 
@@ -460,15 +429,8 @@ public class DesktopPlayerController : MonoBehaviour
 
             if (info != null)
             {
-                //Debug.Log(
-                //    "Selected landmark: " +
-                //    info.objectName
-                //);
-
                 if (markerPopup != null)
-                {
                     markerPopup.Show(info);
-                }
             }
             else
             {
@@ -478,16 +440,18 @@ public class DesktopPlayerController : MonoBehaviour
                 );
             }
         }
-        else
-        {
-            //Debug.Log("Raycast hit nothing.");
-        }
     }
 
     private void OnEnable()
     {
         if (gameManager == null)
             gameManager = FindAnyObjectByType<GameManager>();
+
+        if (landmarkMarkerGenerator == null)
+        {
+            landmarkMarkerGenerator =
+                FindAnyObjectByType<LandmarkMarkerGenerator>();
+        }
 
         if (gameManager != null)
         {
@@ -527,6 +491,43 @@ public class DesktopPlayerController : MonoBehaviour
 
     private void SetGamingMode(bool active)
     {
+        if (active)
+        {
+            // Remember the free-exploration visibility setting once per game-mode session.
+            if (!hasSavedLandmarkVisibility &&
+                landmarkMarkerGenerator != null &&
+                landmarkMarkerGenerator.markersRoot != null)
+            {
+                previousLandmarkVisibility =
+                    landmarkMarkerGenerator.markersRoot.activeSelf;
+
+                hasSavedLandmarkVisibility = true;
+            }
+
+            // Landmarks are always visible during Gaming Mode.
+            if (landmarkMarkerGenerator != null &&
+                landmarkMarkerGenerator.markersRoot != null &&
+                !landmarkMarkerGenerator.markersRoot.activeSelf)
+            {
+                landmarkMarkerGenerator.SetMarkersVisible(true);
+            }
+        }
+        else if (isGamingMode)
+        {
+            // Restore the visibility setting from before entering Gaming Mode.
+            if (hasSavedLandmarkVisibility &&
+                landmarkMarkerGenerator != null &&
+                landmarkMarkerGenerator.markersRoot != null &&
+                landmarkMarkerGenerator.markersRoot.activeSelf != previousLandmarkVisibility)
+            {
+                landmarkMarkerGenerator.SetMarkersVisible(
+                    previousLandmarkVisibility
+                );
+            }
+
+            hasSavedLandmarkVisibility = false;
+        }
+
         isGamingMode = active;
 
         if (!active && scanningVolume != null)

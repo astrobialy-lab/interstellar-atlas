@@ -3,60 +3,21 @@ using UnityEngine;
 
 public class StarsLODNodesVisualizer : MonoBehaviour
 {
-    // ========================================================
-    // REFERENCES
-    // ========================================================
-
     [Header("References")]
-
     [Tooltip("Stars LOD loader providing desired, loaded, and node metadata.")]
     public StarsLODLoader starsLODLoader;
 
-    // ========================================================
-    // DISPLAY
-    // ========================================================
-
-    [Header("Display")]
-
-    [Tooltip("Maximum number of desired-but-not-loaded nodes to draw.")]
-    [Min(1)]
-    public int maxDesiredNodesToDraw = 100;
-
-    [Tooltip("Maximum number of loaded nodes to draw.")]
-    [Min(1)]
-    public int maxLoadedNodesToDraw = 100;
-
-    // ========================================================
-    // APPEARANCE
-    // ========================================================
-
     [Header("Appearance")]
-
-    [Tooltip("Width of the node bounding-box lines, in world units.")]
     [Min(0.001f)]
     public float lineWidth = 0.2f;
 
-    [Tooltip("Optional material used for the bounds.")]
     public Material baseMaterial;
-
-    [Tooltip("Color for desired nodes that are not loaded yet.")]
     public Color desiredColor = Color.red;
-
-    [Tooltip("Color for nodes currently loaded into GPU buffers.")]
     public Color loadedColor = Color.green;
 
-    // ========================================================
-    // INTERNAL STATE
-    // ========================================================
-
     private GameObject generatedRoot;
-
     private Material desiredMaterial;
     private Material loadedMaterial;
-
-    // ========================================================
-    // UNITY
-    // ========================================================
 
     private void Start()
     {
@@ -66,15 +27,8 @@ public class StarsLODNodesVisualizer : MonoBehaviour
     private void FindLoader()
     {
         if (starsLODLoader == null)
-        {
-            starsLODLoader =
-                FindAnyObjectByType<StarsLODLoader>();
-        }
+            starsLODLoader = FindAnyObjectByType<StarsLODLoader>();
     }
-
-    // ========================================================
-    // TOGGLE REFRESH
-    // ========================================================
 
     [ContextMenu("Toggle Bounds")]
     public void ToggleBounds()
@@ -84,7 +38,6 @@ public class StarsLODNodesVisualizer : MonoBehaviour
 
     public void RefreshBounds()
     {
-        // If bounds are already visible, toggle them off.
         if (generatedRoot != null)
         {
             ClearGeneratedObjects();
@@ -93,42 +46,22 @@ public class StarsLODNodesVisualizer : MonoBehaviour
 
         FindLoader();
 
-        if (starsLODLoader == null)
+        if (starsLODLoader == null || !starsLODLoader.IsReady)
         {
             Debug.LogWarning(
-                "StarsLODNodesVisualizer: StarsLODLoader not found."
+                "StarsLODNodesVisualizer: StarsLODLoader not found or not ready."
             );
-
-            return;
-        }
-
-        if (!starsLODLoader.IsReady)
-        {
-            Debug.LogWarning(
-                "StarsLODNodesVisualizer: StarsLODLoader is not ready."
-            );
-
             return;
         }
 
         BuildBounds();
     }
 
-    // ========================================================
-    // BUILD
-    // ========================================================
-
     private void BuildBounds()
     {
         ClearGeneratedObjects();
 
-        generatedRoot = new GameObject(
-            "Generated Stars LOD Bounds"
-        );
-
-        // Keep bounds at their absolute world coordinates.
-        generatedRoot.transform.SetParent(null, true);
-
+        generatedRoot = new GameObject("Generated Stars LOD Bounds");
         CreateMaterials();
 
         if (desiredMaterial == null || loadedMaterial == null)
@@ -137,95 +70,45 @@ public class StarsLODNodesVisualizer : MonoBehaviour
             return;
         }
 
-        // ----------------------------------------------------
-        // Get current loader state
-        // ----------------------------------------------------
+        IReadOnlyCollection<uint> desiredNodes = starsLODLoader.DesiredNodeIds;
+        IReadOnlyCollection<uint> loadedNodes = starsLODLoader.LoadedNodeIds;
 
-        IReadOnlyCollection<uint> desiredNodes =
-            starsLODLoader.DesiredNodeIds;
+        HashSet<uint> loadedSet = new HashSet<uint>(loadedNodes);
 
-        IReadOnlyCollection<uint> loadedNodes =
-            starsLODLoader.LoadedNodeIds;
-
-        HashSet<uint> loadedSet =
-            new HashSet<uint>(loadedNodes);
-
-        // Sort IDs to make visualization deterministic.
-        List<uint> sortedLoadedNodes =
-            new List<uint>(loadedNodes);
-
+        // Draw every loaded node.
+        List<uint> sortedLoadedNodes = new List<uint>(loadedNodes);
         sortedLoadedNodes.Sort();
-
-        List<uint> sortedDesiredNodes =
-            new List<uint>(desiredNodes);
-
-        sortedDesiredNodes.Sort();
-
-        // ----------------------------------------------------
-        // Loaded nodes
-        //
-        // Green = loaded and ready for rendering.
-        // ----------------------------------------------------
 
         int loadedDrawn = 0;
 
         foreach (uint nodeId in sortedLoadedNodes)
         {
-            if (loadedDrawn >= maxLoadedNodesToDraw)
-            {
-                break;
-            }
-
             if (!starsLODLoader.TryGetNodeInfo(
                     nodeId,
                     out StarsLODLoader.StarsLODNodeInfo node))
-            {
                 continue;
-            }
 
-            CreateNodeBounds(
-                node,
-                loadedMaterial,
-                "Loaded"
-            );
-
+            CreateNodeBounds(node, loadedMaterial, "Loaded");
             loadedDrawn++;
         }
 
-        // ----------------------------------------------------
-        // Desired but not loaded nodes
-        //
-        // Red = selected for loading, but not loaded yet.
-        // ----------------------------------------------------
+        // Draw every desired node that is not already loaded.
+        List<uint> sortedDesiredNodes = new List<uint>(desiredNodes);
+        sortedDesiredNodes.Sort();
 
         int desiredDrawn = 0;
 
         foreach (uint nodeId in sortedDesiredNodes)
         {
-            if (desiredDrawn >= maxDesiredNodesToDraw)
-            {
-                break;
-            }
-
-            // Already drawn in green.
             if (loadedSet.Contains(nodeId))
-            {
                 continue;
-            }
 
             if (!starsLODLoader.TryGetNodeInfo(
                     nodeId,
                     out StarsLODLoader.StarsLODNodeInfo node))
-            {
                 continue;
-            }
 
-            CreateNodeBounds(
-                node,
-                desiredMaterial,
-                "Desired"
-            );
-
+            CreateNodeBounds(node, desiredMaterial, "Desired");
             desiredDrawn++;
         }
 
@@ -237,39 +120,25 @@ public class StarsLODNodesVisualizer : MonoBehaviour
         );
     }
 
-    // ========================================================
-    // NODE BOUNDS
-    // ========================================================
-
     private void CreateNodeBounds(
         StarsLODLoader.StarsLODNodeInfo node,
         Material material,
         string stateName)
     {
         if (material == null)
-        {
             return;
-        }
 
         GameObject boundsObject = new GameObject(
             $"{stateName} Node {node.nodeId}"
         );
 
-        boundsObject.transform.SetParent(
-            generatedRoot.transform,
-            false
-        );
+        boundsObject.transform.SetParent(generatedRoot.transform, false);
 
-        LineRenderer line =
-            boundsObject.AddComponent<LineRenderer>();
-
+        LineRenderer line = boundsObject.AddComponent<LineRenderer>();
         line.useWorldSpace = true;
 
-        Vector3 min =
-            node.center - node.halfSize;
-
-        Vector3 max =
-            node.center + node.halfSize;
+        Vector3 min = node.center - node.halfSize;
+        Vector3 max = node.center + node.halfSize;
 
         Vector3[] corners =
         {
@@ -284,33 +153,13 @@ public class StarsLODNodesVisualizer : MonoBehaviour
             new Vector3(min.x, max.y, max.z)
         };
 
-        // Twelve cube edges, connected into one line path.
         Vector3[] path =
         {
-            // Bottom rectangle.
-            corners[0],
-            corners[1],
-            corners[2],
-            corners[3],
-            corners[0],
-
-            // Connect to the top rectangle.
+            corners[0], corners[1], corners[2], corners[3], corners[0],
             corners[4],
-
-            // Top rectangle.
-            corners[5],
-            corners[6],
-            corners[7],
-            corners[4],
-
-            // Four vertical edges.
-            corners[0],
-            corners[1],
-            corners[5],
-            corners[6],
-            corners[2],
-            corners[3],
-            corners[7]
+            corners[5], corners[6], corners[7], corners[4],
+            corners[0], corners[1], corners[5], corners[6],
+            corners[2], corners[3], corners[7]
         };
 
         line.positionCount = path.Length;
@@ -318,22 +167,13 @@ public class StarsLODNodesVisualizer : MonoBehaviour
 
         line.startWidth = lineWidth;
         line.endWidth = lineWidth;
-
         line.startColor = material.color;
         line.endColor = material.color;
-
         line.numCapVertices = 0;
         line.numCornerVertices = 0;
-
-        // Reuse the material shared by all bounds of this state.
         line.sharedMaterial = material;
-
         line.sortingOrder = 0;
     }
-
-    // ========================================================
-    // MATERIALS
-    // ========================================================
 
     private void CreateMaterials()
     {
@@ -354,23 +194,16 @@ public class StarsLODNodesVisualizer : MonoBehaviour
             Shader shader = Shader.Find("Sprites/Default");
 
             if (shader == null)
-            {
-                shader = Shader.Find(
-                    "Universal Render Pipeline/Unlit"
-                );
-            }
+                shader = Shader.Find("Universal Render Pipeline/Unlit");
 
             if (shader == null)
-            {
                 shader = Shader.Find("Unlit/Color");
-            }
 
             if (shader == null)
             {
                 Debug.LogError(
                     "StarsLODNodesVisualizer: No suitable shader found."
                 );
-
                 return null;
             }
 
@@ -378,13 +211,8 @@ public class StarsLODNodesVisualizer : MonoBehaviour
         }
 
         material.color = color;
-
         return material;
     }
-
-    // ========================================================
-    // PUBLIC CLEANUP
-    // ========================================================
 
     public void ClearBounds()
     {
@@ -396,64 +224,40 @@ public class StarsLODNodesVisualizer : MonoBehaviour
         if (generatedRoot != null)
         {
             if (Application.isPlaying)
-            {
                 Destroy(generatedRoot);
-            }
             else
-            {
                 DestroyImmediate(generatedRoot);
-            }
 
             generatedRoot = null;
         }
 
-        if (desiredMaterial != null)
-        {
-            if (Application.isPlaying)
-            {
-                Destroy(desiredMaterial);
-            }
-            else
-            {
-                DestroyImmediate(desiredMaterial);
-            }
-
-            desiredMaterial = null;
-        }
-
-        if (loadedMaterial != null)
-        {
-            if (Application.isPlaying)
-            {
-                Destroy(loadedMaterial);
-            }
-            else
-            {
-                DestroyImmediate(loadedMaterial);
-            }
-
-            loadedMaterial = null;
-        }
+        DestroyMaterial(ref desiredMaterial);
+        DestroyMaterial(ref loadedMaterial);
     }
 
-    // ========================================================
-    // ENABLE / DISABLE
-    // ========================================================
+    private void DestroyMaterial(ref Material material)
+    {
+        if (material == null)
+            return;
+
+        if (Application.isPlaying)
+            Destroy(material);
+        else
+            DestroyImmediate(material);
+
+        material = null;
+    }
 
     private void OnEnable()
     {
         if (generatedRoot != null)
-        {
             generatedRoot.SetActive(true);
-        }
     }
 
     private void OnDisable()
     {
         if (generatedRoot != null)
-        {
             generatedRoot.SetActive(false);
-        }
     }
 
     private void OnDestroy()

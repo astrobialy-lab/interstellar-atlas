@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -26,6 +27,12 @@ public class MenuController : MonoBehaviour
     [SerializeField] private Button settingsButton;
     [SerializeField] private Canvas settingsCanvas;
 
+    [Header("Gaming Mode")]
+    [SerializeField] private GameManager gameManager;
+    [SerializeField] private Button gamingModeButton;
+
+    private TMP_Text gamingModeButtonText;
+
     [Header("Other Menus")]
     public FastTravelMenu fastTravelMenu;
     public StarFilterMenu starFilterMenu;
@@ -44,11 +51,140 @@ public class MenuController : MonoBehaviour
 
     private bool menuOpen = false;
     private bool fastTravelWasOpen = false;
-
     private bool previousMenuButton = false;
+
+    private readonly List<Button> closeButtons = new List<Button>();
+
+    private void OnEnable()
+    {
+        RegisterCloseButtons();
+        InitializeGamingModeButton();
+    }
+
+    private void OnDisable()
+    {
+        UnregisterCloseButtons();
+        UnregisterGamingModeButton();
+    }
+
+    private void RegisterCloseButtons()
+    {
+        RegisterCloseButton(menuCanvas);
+        RegisterCloseButton(infoCanvas);
+        RegisterCloseButton(controlsCanvas);
+
+        if (settingsCanvas != null)
+            RegisterCloseButton(settingsCanvas.gameObject);
+    }
+
+    private void RegisterCloseButton(GameObject canvasRoot)
+    {
+        if (canvasRoot == null)
+            return;
+
+        Transform closeTransform = canvasRoot.transform.Find("Panel/Close");
+
+        if (closeTransform == null)
+            return;
+
+        Button closeButton = closeTransform.GetComponent<Button>();
+
+        if (closeButton == null)
+            closeButton = closeTransform.GetComponentInChildren<Button>(true);
+
+        if (closeButton == null || closeButtons.Contains(closeButton))
+            return;
+
+        closeButton.onClick.AddListener(HandleMenuKeyboardToggle);
+        closeButtons.Add(closeButton);
+    }
+
+    private void UnregisterCloseButtons()
+    {
+        foreach (Button closeButton in closeButtons)
+        {
+            if (closeButton != null)
+                closeButton.onClick.RemoveListener(HandleMenuKeyboardToggle);
+        }
+
+        closeButtons.Clear();
+    }
+
+    private void InitializeGamingModeButton()
+    {
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (gamingModeButton != null)
+        {
+            gamingModeButton.onClick.RemoveListener(ToggleGamingMode);
+            gamingModeButton.onClick.AddListener(ToggleGamingMode);
+
+            gamingModeButtonText =
+                gamingModeButton.GetComponentInChildren<TMP_Text>(true);
+        }
+
+        if (gameManager != null)
+        {
+            gameManager.OnGamingModeChanged -= HandleGamingModeChanged;
+            gameManager.OnGamingModeChanged += HandleGamingModeChanged;
+        }
+
+        UpdateGamingModeButtonLabel();
+    }
+
+    private void UnregisterGamingModeButton()
+    {
+        if (gamingModeButton != null)
+            gamingModeButton.onClick.RemoveListener(ToggleGamingMode);
+
+        if (gameManager != null)
+            gameManager.OnGamingModeChanged -= HandleGamingModeChanged;
+    }
+
+    private void ToggleGamingMode()
+    {
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (gameManager == null)
+        {
+            Debug.LogError("MenuController: GameManager is not assigned or could not be found.");
+            return;
+        }
+
+        gameManager.SetGamingMode(!gameManager.IsGamingMode);
+        UpdateGamingModeButtonLabel();
+    }
+
+    private void HandleGamingModeChanged(bool enabled)
+    {
+        UpdateGamingModeButtonLabel();
+    }
+
+    private void UpdateGamingModeButtonLabel()
+    {
+        if (gamingModeButtonText == null && gamingModeButton != null)
+        {
+            gamingModeButtonText =
+                gamingModeButton.GetComponentInChildren<TMP_Text>(true);
+        }
+
+        if (gamingModeButtonText == null)
+            return;
+
+        bool gamingModeActive =
+            gameManager != null && gameManager.IsGamingMode;
+
+        gamingModeButtonText.text = gamingModeActive
+            ? "Stop Gaming"
+            : "Start Gaming";
+    }
 
     private void Start()
     {
+        InitializeGamingModeButton();
+
         menuOpen = false;
         fastTravelWasOpen = false;
 
@@ -91,8 +227,7 @@ public class MenuController : MonoBehaviour
         if (!clearSelection)
             return;
 
-        GameObject selected =
-            EventSystem.current.currentSelectedGameObject;
+        GameObject selected = EventSystem.current.currentSelectedGameObject;
 
         if (selected == null)
             return;
@@ -167,8 +302,7 @@ public class MenuController : MonoBehaviour
         }
 
         // Star Filter
-        if (starFilterMenu != null &&
-            starFilterMenu.IsOpen())
+        if (starFilterMenu != null && starFilterMenu.IsOpen())
         {
             starFilterMenu.CloseMenu();
             ClearCurrentSelection();
@@ -177,8 +311,7 @@ public class MenuController : MonoBehaviour
         }
 
         // Cluster Filter
-        if (clusterFilterMenu != null &&
-            clusterFilterMenu.IsOpen())
+        if (clusterFilterMenu != null && clusterFilterMenu.IsOpen())
         {
             clusterFilterMenu.CloseMenu();
             ClearCurrentSelection();
@@ -187,8 +320,7 @@ public class MenuController : MonoBehaviour
         }
 
         // Fast Travel
-        if (fastTravelMenu != null &&
-            fastTravelMenu.IsOpen())
+        if (fastTravelMenu != null && fastTravelMenu.IsOpen())
         {
             fastTravelMenu.CloseMenu();
             ClearCurrentSelection();
@@ -197,8 +329,7 @@ public class MenuController : MonoBehaviour
         }
 
         // Landmark Popup
-        if (markerPopup != null &&
-            markerPopup.gameObject.activeSelf)
+        if (markerPopup != null && markerPopup.gameObject.activeSelf)
         {
             markerPopup.Hide();
             ClearCurrentSelection();
@@ -236,9 +367,7 @@ public class MenuController : MonoBehaviour
                 out menuButton);
         }
 
-        bool menuPressed =
-            menuButton && !previousMenuButton;
-
+        bool menuPressed = menuButton && !previousMenuButton;
         previousMenuButton = menuButton;
 
         // Keep the Menu button functionality.
@@ -355,39 +484,21 @@ public class MenuController : MonoBehaviour
     private bool IsAnotherMenuOpen()
     {
         return menuOpen ||
-
-            (menuCanvas != null &&
-             menuCanvas.activeInHierarchy) ||
-
-            (infoCanvas != null &&
-             infoCanvas.activeInHierarchy) ||
-
-            (controlsCanvas != null &&
-             controlsCanvas.activeInHierarchy) ||
-
-            (settingsCanvas != null &&
-             settingsCanvas.gameObject.activeInHierarchy) ||
-
-            (fastTravelMenu != null &&
-             fastTravelMenu.IsOpen()) ||
-
-            (starFilterMenu != null &&
-             starFilterMenu.IsOpen()) ||
-
-            (clusterFilterMenu != null &&
-             clusterFilterMenu.IsOpen()) ||
-
-            (markerPopup != null &&
-             markerPopup.gameObject.activeInHierarchy);
+            (menuCanvas != null && menuCanvas.activeInHierarchy) ||
+            (infoCanvas != null && infoCanvas.activeInHierarchy) ||
+            (controlsCanvas != null && controlsCanvas.activeInHierarchy) ||
+            (settingsCanvas != null && settingsCanvas.gameObject.activeInHierarchy) ||
+            (fastTravelMenu != null && fastTravelMenu.IsOpen()) ||
+            (starFilterMenu != null && starFilterMenu.IsOpen()) ||
+            (clusterFilterMenu != null && clusterFilterMenu.IsOpen()) ||
+            (markerPopup != null && markerPopup.gameObject.activeInHierarchy);
     }
 
     public void ShowControls()
     {
         if (controlsCanvas == null)
         {
-            Debug.LogError(
-                "MenuController: Controls Canvas is not assigned."
-            );
+            Debug.LogError("MenuController: Controls Canvas is not assigned.");
             return;
         }
 
@@ -426,78 +537,77 @@ public class MenuController : MonoBehaviour
     {
         string credits = string.Join("\n", new[]
         {
+            // Project team and acknowledgments.
+            "PROJECT TEAM AND ACKNOWLEDGMENTS",
+            "Star Formation and Interstellar Medium Laboratory",
+            "Technion – Israel Institute of Technology",
+            "",
+            "Scientific Guidance and Project Supervision",
+            "Prof. Shmuel Bialy",
+            "",
+            "Initial VR Dust Simulation",
+            "Benny Bairrington",
+            "",
+            "Stellar Simulation and Development",
+            "Zakhar Pecherichny",
+            "",
+            "This project builds upon the work initiated by Benny Bairrington, who began developing the VR space simulation to visualize interstellar dust. The project was subsequently continued by Zakhar Pecherichny, who extended the simulation to include stars. The project was carried out under the scientific guidance and supervision of Prof. Shmuel Bialy.",
+            "",
 
-        // Project team and acknowledgments.
-        "PROJECT TEAM AND ACKNOWLEDGMENTS",
-        "Star Formation and Interstellar Medium Laboratory",
-        "Technion – Israel Institute of Technology",
-        "",
-        "Scientific Guidance and Project Supervision",
-        "Prof. Shmuel Bialy",
-        "",
-        "Initial VR Dust Simulation",
-        "Benny Bairrington",
-        "",
-        "Stellar Simulation and Development",
-        "Zakhar Pecherichny",
-        "",
-        "This project builds upon the work initiated by Benny Bairrington, who began developing the VR space simulation to visualize interstellar dust. The project was subsequently continued by Zakhar Pecherichny, who extended the simulation to include stars. The project was carried out under the scientific guidance and supervision of Prof. Shmuel Bialy.",
-        "",
+            // Background image.
+            "DATA AND ASSET CREDITS",
+            "",
+            "MILKY WAY BACKGROUND",
+            "The Milky Way Panorama",
+            "Credit: ESO/S. Brunier",
+            "Source: https://www.eso.org/public/images/eso0932a/",
+            "License: Creative Commons Attribution 4.0 International (CC BY 4.0)",
+            "License URL: https://creativecommons.org/licenses/by/4.0/",
+            "",
 
-        // Background image.
-        "DATA AND ASSET CREDITS",
-        "",
-        "MILKY WAY BACKGROUND",
-        "The Milky Way Panorama",
-        "Credit: ESO/S. Brunier",
-        "Source: https://www.eso.org/public/images/eso0932a/",
-        "License: Creative Commons Attribution 4.0 International (CC BY 4.0)",
-        "License URL: https://creativecommons.org/licenses/by/4.0/",
-        "",
+            // Gaia DR3.
+            "GAIA DR3 STAR CATALOGUE",
+            "Credit: European Space Agency (ESA), Gaia mission, and Gaia Data Processing and Analysis Consortium (DPAC).",
+            "Source: https://www.cosmos.esa.int/gaia",
+            "References: Gaia Collaboration et al. (2016), Astronomy & Astrophysics, 595, A1; Gaia Collaboration et al. (2023), Astronomy & Astrophysics, 674, A1.",
+            "License: CC BY-NC 3.0 IGO",
+            "License URL: https://creativecommons.org/licenses/by-nc/3.0/igo/",
+            "Commercial use requires separate authorization. See GAIA_README.md.",
+            "",
 
-        // Gaia DR3.
-        "GAIA DR3 STAR CATALOGUE",
-        "Credit: European Space Agency (ESA), Gaia mission, and Gaia Data Processing and Analysis Consortium (DPAC).",
-        "Source: https://www.cosmos.esa.int/gaia",
-        "References: Gaia Collaboration et al. (2016), Astronomy & Astrophysics, 595, A1; Gaia Collaboration et al. (2023), Astronomy & Astrophysics, 674, A1.",
-        "License: CC BY-NC 3.0 IGO",
-        "License URL: https://creativecommons.org/licenses/by-nc/3.0/igo/",
-        "Commercial use requires separate authorization. See GAIA_README.md.",
-        "",
+            // Open cluster catalogue.
+            "OPEN CLUSTER CATALOGUE",
+            "Hunt, E. L. & Reffert, S. (2024). Improving the open cluster census. III. Using cluster masses, radii, and dynamics to create a cleaned open cluster catalogue.",
+            "Publication: Astronomy & Astrophysics, 686, A42.",
+            "Article DOI: https://doi.org/10.1051/0004-6361/202348662",
+            "Catalogue: CDS/VizieR J/A+A/686/A42",
+            "Catalogue DOI: https://doi.org/10.26093/cds/vizier.36860042",
+            "VizieR service DOI: https://doi.org/10.26093/cds/vizier",
+            "See CLUSTERS_README.md for catalogue usage and licensing information.",
+            "",
 
-        // Open cluster catalogue.
-        "OPEN CLUSTER CATALOGUE",
-        "Hunt, E. L. & Reffert, S. (2024). Improving the open cluster census. III. Using cluster masses, radii, and dynamics to create a cleaned open cluster catalogue.",
-        "Publication: Astronomy & Astrophysics, 686, A42.",
-        "Article DOI: https://doi.org/10.1051/0004-6361/202348662",
-        "Catalogue: CDS/VizieR J/A+A/686/A42",
-        "Catalogue DOI: https://doi.org/10.26093/cds/vizier.36860042",
-        "VizieR service DOI: https://doi.org/10.26093/cds/vizier",
-        "See CLUSTERS_README.md for catalogue usage and licensing information.",
-        "",
+            // 3D dust map.
+            "THREE-DIMENSIONAL DUST MAP",
+            "Edenhofer, G. et al. (2024). A parsec-scale Galactic 3D dust map out to 1.25 kpc from the Sun.",
+            "Publication: Astronomy & Astrophysics, 685, A82.",
+            "Article DOI: https://doi.org/10.1051/0004-6361/202347628",
+            "Dataset DOI: https://doi.org/10.5281/zenodo.8187942",
+            "Dataset license: Creative Commons Attribution 4.0 International (CC BY 4.0)",
+            "License URL: https://creativecommons.org/licenses/by/4.0/",
+            "",
 
-        // 3D dust map.
-        "THREE-DIMENSIONAL DUST MAP",
-        "Edenhofer, G. et al. (2024). A parsec-scale Galactic 3D dust map out to 1.25 kpc from the Sun.",
-        "Publication: Astronomy & Astrophysics, 685, A82.",
-        "Article DOI: https://doi.org/10.1051/0004-6361/202347628",
-        "Dataset DOI: https://doi.org/10.5281/zenodo.8187942",
-        "Dataset license: Creative Commons Attribution 4.0 International (CC BY 4.0)",
-        "License URL: https://creativecommons.org/licenses/by/4.0/",
-        "",
-
-        // Star rendering method.
-        "STAR RENDERING METHOD",
-        "Schneegans, S., Kreskowski, A. & Gerndt, A. (2025).",
-        "Title: Smaller than Pixels: Rendering Millions of Stars in Real-Time.",
-        "Publication: Eurographics 2025 – Short Papers.",
-        "DOI: https://doi.org/10.2312/egs.20251029",
-        "Source: https://diglib.eg.org/items/fc13d662-0f6a-4a23-9ae2-d7f1ec1afc78",
-        "Contribution: Inspiration for the GPU-based sub-pixel star rasterization approach, distributing star brightness across neighbouring pixels to reduce pixel popping and aliasing.",
-        "Implementation: Independently implemented in Unity/URP using GPU compute shaders and fixed-point atomic accumulation, with a custom LOD hierarchy, octree streaming, and HDR/glare pipeline.",
-        "This project is not an official implementation of the paper or CosmoScout VR.",
-        "",
-    });
+            // Star rendering method.
+            "STAR RENDERING METHOD",
+            "Schneegans, S., Kreskowski, A. & Gerndt, A. (2025).",
+            "Title: Smaller than Pixels: Rendering Millions of Stars in Real-Time.",
+            "Publication: Eurographics 2025 – Short Papers.",
+            "DOI: https://doi.org/10.2312/egs.20251029",
+            "Source: https://diglib.eg.org/items/fc13d662-0f6a-4a23-9ae2-d7f1ec1afc78",
+            "Contribution: Inspiration for the GPU-based sub-pixel star rasterization approach, distributing star brightness across neighbouring pixels to reduce pixel popping and aliasing.",
+            "Implementation: Independently implemented in Unity/URP using GPU compute shaders and fixed-point atomic accumulation, with a custom LOD hierarchy, octree streaming, and HDR/glare pipeline.",
+            "This project is not an official implementation of the paper or CosmoScout VR.",
+            "",
+        });
 
         OpenInfoMenu("Credits", credits);
     }
@@ -506,9 +616,7 @@ public class MenuController : MonoBehaviour
     {
         if (infoCanvas == null)
         {
-            Debug.LogError(
-                "MenuController: Information Canvas is not assigned."
-            );
+            Debug.LogError("MenuController: Information Canvas is not assigned.");
             return;
         }
 
@@ -547,9 +655,7 @@ public class MenuController : MonoBehaviour
     {
         if (fastTravelMenu == null)
         {
-            Debug.LogError(
-                "MenuController: Fast Travel Menu is not assigned."
-            );
+            Debug.LogError("MenuController: Fast Travel Menu is not assigned.");
             return;
         }
 
@@ -574,9 +680,7 @@ public class MenuController : MonoBehaviour
     {
         if (starFilterMenu == null)
         {
-            Debug.LogError(
-                "MenuController: Star Filter Menu is not assigned."
-            );
+            Debug.LogError("MenuController: Star Filter Menu is not assigned.");
             return;
         }
 
@@ -600,9 +704,7 @@ public class MenuController : MonoBehaviour
     {
         if (clusterFilterMenu == null)
         {
-            Debug.LogError(
-                "MenuController: Cluster Filter Menu is not assigned."
-            );
+            Debug.LogError("MenuController: Cluster Filter Menu is not assigned.");
             return;
         }
 
@@ -626,9 +728,7 @@ public class MenuController : MonoBehaviour
     {
         if (settingsCanvas == null)
         {
-            Debug.LogError(
-                "MenuController: Settings Canvas is not assigned."
-            );
+            Debug.LogError("MenuController: Settings Canvas is not assigned.");
             return;
         }
 

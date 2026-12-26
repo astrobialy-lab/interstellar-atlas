@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class MarkerPopup : MonoBehaviour
 {
@@ -11,9 +12,40 @@ public class MarkerPopup : MonoBehaviour
     public TMP_Text shortText;
     public TMP_Text paragraphText;
 
+    private Button closeButton;
+
+    private void Awake()
+    {
+        Transform closeTransform = transform.Find("Panel/Close");
+
+        if (closeTransform == null)
+        {
+            Debug.LogWarning(
+                "MarkerPopup: Could not find Close button at 'Panel/Close'.", this);
+            return;
+        }
+
+        closeButton = closeTransform.GetComponent<Button>();
+
+        if (closeButton == null)
+        {
+            Debug.LogWarning(
+                "MarkerPopup: 'Panel/Close' does not have a Button component.", this);
+            return;
+        }
+
+        closeButton.onClick.AddListener(Hide);
+    }
+
     private void Start()
     {
         gameObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (closeButton != null)
+            closeButton.onClick.RemoveListener(Hide);
     }
 
     public void Show(MarkerInfo info)

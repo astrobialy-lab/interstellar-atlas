@@ -35,6 +35,52 @@ public class ClusterFilterMenu : MonoBehaviour
     public Toggle requireRjToggle;
     public Toggle requireRtToggle;
 
+    private Button closeButton;
+
+    private void Awake()
+    {
+        ConnectCloseButton();
+    }
+
+    private void OnDestroy()
+    {
+        if (closeButton != null)
+            closeButton.onClick.RemoveListener(CloseMenu);
+    }
+
+    private void ConnectCloseButton()
+    {
+        Transform canvasRoot = GetComponent<Canvas>() != null
+            ? transform
+            : GetComponentInParent<Canvas>()?.transform;
+
+        if (canvasRoot == null)
+            canvasRoot = transform;
+
+        Transform closeTransform = canvasRoot.Find("Panel/Close");
+
+        if (closeTransform == null)
+        {
+            Debug.LogWarning(
+                "ClusterFilterMenu: Could not find 'Panel/Close' under its Canvas.", this);
+            return;
+        }
+
+        closeButton = closeTransform.GetComponent<Button>();
+
+        if (closeButton == null)
+            closeButton = closeTransform.GetComponentInChildren<Button>(true);
+
+        if (closeButton == null)
+        {
+            Debug.LogWarning(
+                "ClusterFilterMenu: 'Panel/Close' does not contain a Button component.", this);
+            return;
+        }
+
+        closeButton.onClick.AddListener(CloseMenu);
+    }
+
     private void Start()
     {
         gameObject.SetActive(false);

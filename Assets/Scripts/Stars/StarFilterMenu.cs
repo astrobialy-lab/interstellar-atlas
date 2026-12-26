@@ -1,4 +1,3 @@
-
 using System.Globalization;
 using TMPro;
 using UnityEngine;
@@ -32,6 +31,52 @@ public class StarFilterMenu : MonoBehaviour
     public Toggle temperatureToggle;
     public TMP_InputField minTemperatureInput;
     public TMP_InputField maxTemperatureInput;
+
+    private Button closeButton;
+
+    private void Awake()
+    {
+        ConnectCloseButton();
+    }
+
+    private void OnDestroy()
+    {
+        if (closeButton != null)
+            closeButton.onClick.RemoveListener(CloseMenu);
+    }
+
+    private void ConnectCloseButton()
+    {
+        Transform canvasRoot = GetComponent<Canvas>() != null
+            ? transform
+            : GetComponentInParent<Canvas>()?.transform;
+
+        if (canvasRoot == null)
+            canvasRoot = transform;
+
+        Transform closeTransform = canvasRoot.Find("Panel/Close");
+
+        if (closeTransform == null)
+        {
+            Debug.LogWarning(
+                "StarFilterMenu: Could not find 'Panel/Close' under its Canvas.", this);
+            return;
+        }
+
+        closeButton = closeTransform.GetComponent<Button>();
+
+        if (closeButton == null)
+            closeButton = closeTransform.GetComponentInChildren<Button>(true);
+
+        if (closeButton == null)
+        {
+            Debug.LogWarning(
+                "StarFilterMenu: 'Panel/Close' does not contain a Button component.", this);
+            return;
+        }
+
+        closeButton.onClick.AddListener(CloseMenu);
+    }
 
     private void Start()
     {
@@ -210,8 +255,7 @@ public class StarFilterMenu : MonoBehaviour
                 settings.maxEvolutionStage);
 
         if (temperatureToggle != null)
-            settings.useTemperatureRange =
-                temperatureToggle.isOn;
+            settings.useTemperatureRange = temperatureToggle.isOn;
 
         settings.minTemperatureK =
             ParseFloat(

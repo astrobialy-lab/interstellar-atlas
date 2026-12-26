@@ -5,10 +5,6 @@ using UnityEngine.UI;
 
 public class SettingsMenu : MonoBehaviour
 {
-    [Header("Game Mode")]
-    [SerializeField] private GameManager gameManager;
-    [SerializeField] private Toggle gamingModeToggle;
-
     [Header("Gaming Progress")]
     [SerializeField] private LandmarkManager landmarkManager;
     [SerializeField] private Button resetGamingProgressButton;
@@ -30,9 +26,6 @@ public class SettingsMenu : MonoBehaviour
 
     private void Start()
     {
-        if (gameManager == null)
-            gameManager = FindAnyObjectByType<GameManager>();
-
         if (landmarkManager == null)
             landmarkManager = FindAnyObjectByType<LandmarkManager>();
 
@@ -42,9 +35,7 @@ public class SettingsMenu : MonoBehaviour
         if (dustSpriteRenderer == null)
             dustSpriteRenderer = FindAnyObjectByType<DustSpriteRenderer>();
 
-        if (gameManager == null ||
-            gamingModeToggle == null ||
-            landmarkManager == null ||
+        if (landmarkManager == null ||
             resetGamingProgressButton == null ||
             settingsCanvas == null ||
             loader == null ||
@@ -56,16 +47,13 @@ public class SettingsMenu : MonoBehaviour
             maxDustSpritesInput == null)
         {
             Debug.LogError(
-                "SettingsMenu: A required Canvas, ready StarsLODLoader, " +
+                "SettingsMenu: A required LandmarkManager, Canvas, ready StarsLODLoader, " +
                 "DustSpriteRenderer, or input field is missing."
             );
 
             enabled = false;
             return;
         }
-
-        gamingModeToggle.onValueChanged.AddListener(OnGamingModeToggleChanged);
-        gameManager.OnGamingModeChanged += OnGamingModeChanged;
 
         resetGamingProgressButton.onClick.AddListener(
             OnResetGamingProgressClicked
@@ -125,12 +113,6 @@ public class SettingsMenu : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (gamingModeToggle != null)
-            gamingModeToggle.onValueChanged.RemoveListener(OnGamingModeToggleChanged);
-
-        if (gameManager != null)
-            gameManager.OnGamingModeChanged -= OnGamingModeChanged;
-
         if (resetGamingProgressButton != null)
         {
             resetGamingProgressButton.onClick.RemoveListener(
@@ -167,16 +149,6 @@ public class SettingsMenu : MonoBehaviour
     {
         if (initialized)
             ApplyInputsAndSave();
-    }
-
-    private void OnGamingModeToggleChanged(bool enabled)
-    {
-        gameManager.SetGamingMode(enabled);
-    }
-
-    private void OnGamingModeChanged(bool enabled)
-    {
-        gamingModeToggle.SetIsOnWithoutNotify(enabled);
     }
 
     private void OnResetGamingProgressClicked()
@@ -370,7 +342,6 @@ public class SettingsMenu : MonoBehaviour
 
     private void RefreshInputs()
     {
-        gamingModeToggle.SetIsOnWithoutNotify(gameManager.IsGamingMode);
         RefreshStarsLevelInput();
         RefreshMaxConcurrentLoadsInput();
         RefreshDustSpritesInput();

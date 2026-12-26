@@ -224,8 +224,8 @@ public class LandmarkManager : MonoBehaviour
         {
             SaveUnlockedLandmarks();
 
-            Debug.LogWarning(
-                $"LandmarkManager: Removed {removed} invalid saved landmark IDs."
+            Debug.Log(
+                $"LandmarkManager: Cleaned landmark cache. Removed {removed} invalid saved landmark IDs."
             );
         }
     }

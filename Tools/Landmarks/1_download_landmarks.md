@@ -115,19 +115,19 @@ Research exactly these landmarks. Preserve their names and do not add unrelated 
 
 **Open and embedded star clusters**
 
-Alpha Persei Cluster, Hyades, Butterfly Cluster, Ptolemy's Cluster, Beehive Cluster, NGC 1333, Christmas Tree Cluster, Pleiades.
+α Per, Hyades, Butterfly, Ptolemy, Beehive, NGC 1333, Xmas Tree, Pleiades.
 
 **Nebulae and supernova remnants**
 
-Barnard's Loop, California Nebula, Coalsack Nebula, Horsehead Nebula, North America Nebula, Orion Nebula, Veil Nebula, Vela Supernova Remnant.
+Barnard Loop, California, Coalsack, Horsehead, N. America, Orion, Veil, Vela SNR.
 
 **Molecular clouds, associations and ISM structures**
 
-Lambda Orionis Ring, Local Bubble, Orion A, Orion B, Perseus, Rho Ophiuchi, Scorpius-Centaurus Association, Taurus, Per-Tau Shell, Tau Ring, Radcliffe Wave.
+λ Ori Ring, Local Bubble, Ori A, Ori B, Perseus, ρ Oph, Sco-Cen, Taurus, Per-Tau, Tau Ring, Radcliffe Wave.
 
 **Stars**
 
-Zeta Ophiuchi, Meissa.
+ζ Oph, Meissa.
 
 **Reference points**
 
