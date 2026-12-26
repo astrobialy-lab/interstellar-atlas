@@ -110,9 +110,9 @@ public struct StarFilterSettings
 
 public sealed class StarFilter : MonoBehaviour
 {
-    [Header("Cluster Sprites")]
+    [Header("Cluster GPU Rendering")]
     [SerializeField]
-    private ClusterMarkerGenerator clusterMarkerGenerator;
+    private ClusterStarDataProvider clusterStarDataProvider;
 
     [Header("Settings")]
     [SerializeField]
@@ -198,7 +198,7 @@ public sealed class StarFilter : MonoBehaviour
 
         settings = newSettings;
 
-        UpdateClusterSpriteVisibility();
+        UpdateClusterVisibility();
 
         BrightnessFilterChanged?.Invoke(
             settings.useMagnitudeLimit,
@@ -252,14 +252,14 @@ public sealed class StarFilter : MonoBehaviour
 
         if (!starsChanged && !clustersChanged)
         {
-            UpdateClusterSpriteVisibility();
+            UpdateClusterVisibility();
             return;
         }
 
         settings.showStars = starsVisible;
         showClusters = clustersVisible;
 
-        UpdateClusterSpriteVisibility();
+        UpdateClusterVisibility();
 
         // Only star visibility affects the star LOD loader.
         // Changing cluster visibility alone does not reload stars.
@@ -303,26 +303,26 @@ public sealed class StarFilter : MonoBehaviour
 
     private void Start()
     {
-        if (clusterMarkerGenerator == null)
+        if (clusterStarDataProvider == null)
         {
-            clusterMarkerGenerator =
-                FindAnyObjectByType<ClusterMarkerGenerator>();
+            clusterStarDataProvider =
+                FindAnyObjectByType<ClusterStarDataProvider>();
         }
 
-        UpdateClusterSpriteVisibility();
+        UpdateClusterVisibility();
     }
 
-    private void UpdateClusterSpriteVisibility()
+    private void UpdateClusterVisibility()
     {
-        if (clusterMarkerGenerator == null)
+        if (clusterStarDataProvider == null)
         {
-            clusterMarkerGenerator =
-                FindAnyObjectByType<ClusterMarkerGenerator>();
+            clusterStarDataProvider =
+                FindAnyObjectByType<ClusterStarDataProvider>();
         }
 
-        if (clusterMarkerGenerator == null)
+        if (clusterStarDataProvider == null)
             return;
 
-        clusterMarkerGenerator.SetMarkersVisible(showClusters);
+        clusterStarDataProvider.SetClustersVisible(showClusters);
     }
 }

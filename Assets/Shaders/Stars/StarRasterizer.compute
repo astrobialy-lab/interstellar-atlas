@@ -1,5 +1,6 @@
 #pragma kernel ClearKernel
 #pragma kernel RasterizeKernel
+#pragma kernel RasterizeClustersKernel
 #pragma target 4.5
 
 struct StarData
@@ -48,19 +49,28 @@ uint PixelIndex(uint2 pixel, uint eye)
 // of the star's subpixel position.
 float ComputeStarBloom(float luminance)
 {
-    if (luminance <= 0.0 || _StarBloomIntensity <= 0.0)
-        return 0.0;
+    // Initialize the return value explicitly. This avoids a Metal compiler
+    // warning on some Unity/HLSL compiler combinations involving early returns.
+    float contribution = 0.0;
 
-    float threshold = max(_StarBloomThreshold, 0.0);
-    if (threshold <= 1e-6)
-        return luminance * _StarBloomIntensity;
+    if (luminance > 0.0 && _StarBloomIntensity > 0.0)
+    {
+        float threshold = max(_StarBloomThreshold, 0.0);
 
-    float knee = max(threshold * saturate(_StarBloomSoftKnee), 1e-5);
-    float softness = clamp(luminance - threshold + knee, 0.0, 2.0 * knee);
-    softness = (softness * softness) / (4.0 * knee + 1e-5);
+        if (threshold <= 1e-6)
+        {
+            contribution = luminance;
+        }
+        else
+        {
+            float knee = max(threshold * saturate(_StarBloomSoftKnee), 1e-5);
+            float softness = clamp(luminance - threshold + knee, 0.0, 2.0 * knee);
+            softness = (softness * softness) / (4.0 * knee + 1e-5);
+            contribution = max(luminance - threshold, softness);
+        }
+    }
 
-    float contribution = max(luminance - threshold, softness);
-    return contribution * _StarBloomIntensity;
+    return contribution * max(_StarBloomIntensity, 0.0);
 }
 
 void AddContribution(
@@ -85,11 +95,13 @@ void AddContribution(
     if (bloomInteger > 0)
         InterlockedAdd(_StarBloomLuminance[index], bloomInteger);
 
-    // Pack 24-bit linear depth and 8-bit BP-RP colour into one uint.
-    // InterlockedMin selects the nearest star for depth and displayed colour.
-    uint depth24 = (uint)round(saturate(viewDepth / max(_DepthMax, 1.0)) * 16777214.0);
-    uint color8 = (uint)round(saturate(bpRpNormalized) * 255.0);
-    uint packedDepthColor = (depth24 << 8) | color8;
+    // Pack 24-bit linear depth and an 8-bit color/type field.
+    // Bit 7 = 0 for stars; bits 0-6 contain stellar BP-RP color.
+    uint depth24 = (uint)round(
+        saturate(viewDepth / max(_DepthMax, 1.0)) * 16777214.0);
+
+    uint color7 = (uint)round(saturate(bpRpNormalized) * 127.0);
+    uint packedDepthColor = (depth24 << 8) | color7;
 
     InterlockedAdd(_StarLuminance[index], luminanceInteger);
 
@@ -196,5 +208,220 @@ void RasterizeKernel(uint3 id : SV_DispatchThreadID)
 
         if (p11.x >= 0 && p11.x < (int)_Width && p11.y >= 0 && p11.y < (int)_Height)
             AddContribution(uint2(p11), eye, luminance * w11, bloomLuminance * w11, bpRpNormalized, viewDepth);
+    }
+}
+
+// ============================================================
+// Cluster rendering
+// ============================================================
+
+struct ClusterData
+{
+    // xyz = galactic/world position in pc; w = mass-derived halo support radius in screen pixels.
+    float4 positionHaloRadiusPixels;
+
+    // x = total mass in solar masses; y = raw BP-RP colour.
+    float4 parameters;
+};
+
+StructuredBuffer<ClusterData> _Clusters;
+uint _ClusterCount;
+
+float _ClusterBrightnessScale;
+float _ClusterGlowScale;
+float _ClusterHaloRadiusScale;
+float _ClusterMaxHaloRadiusPixels;
+// Legacy projection-scale parameters are still set by StarRenderFeature for
+// compatibility, but cluster halo size is now mass-mapped in screen pixels.
+float _ProjectionScaleY0;
+float _ProjectionScaleY1;
+
+// The Sun's absolute visual magnitude converts solar mass to a rough luminosity
+// proxy when assuming a mass-to-light ratio of 1. This is a visualization model,
+// not a population-synthesis estimate.
+static const float SOLAR_LUMINOSITY_FROM_ABS_MAG = 0.01170;
+
+void AddClusterCoreContribution(
+    uint2 pixel,
+    uint eye,
+    float luminance,
+    uint packedDepthColor)
+{
+    if (pixel.x >= _Width || pixel.y >= _Height || luminance <= 0.0)
+        return;
+
+    uint index = PixelIndex(pixel, eye);
+    uint value = (uint)max(luminance * (float)_FixedScale + 0.5, 0.0);
+    if (value == 0)
+        return;
+
+    InterlockedAdd(_StarLuminance[index], value);
+
+    uint previous;
+    InterlockedMin(_StarDepthColor[index], packedDepthColor, previous);
+}
+
+void AddClusterGlowContribution(
+    int2 pixel,
+    uint eye,
+    float glowLuminance,
+    uint packedDepthColor)
+{
+    if (pixel.x < 0 || pixel.y < 0 ||
+        pixel.x >= (int)_Width || pixel.y >= (int)_Height ||
+        glowLuminance <= 0.0)
+        return;
+
+    uint index = PixelIndex(uint2(pixel), eye);
+    uint value = (uint)max(glowLuminance * (float)_FixedScale + 0.5, 0.0);
+    if (value == 0)
+        return;
+
+    InterlockedAdd(_StarBloomLuminance[index], value);
+
+    // The cluster halo must also provide depth/color information so the existing
+    // dust transmittance pass can attenuate it at the correct distance.
+    uint previous;
+    InterlockedMin(_StarDepthColor[index], packedDepthColor, previous);
+}
+
+[numthreads(64, 1, 1)]
+void RasterizeClustersKernel(uint3 id : SV_DispatchThreadID)
+{
+    uint clusterIndex = id.x;
+    if (clusterIndex >= _ClusterCount)
+        return;
+
+    ClusterData cluster = _Clusters[clusterIndex];
+    float3 clusterPosition = cluster.positionHaloRadiusPixels.xyz;
+    float haloSupportRadiusPixels = max(cluster.positionHaloRadiusPixels.w, 0.0);
+    float clusterMassSolar = max(cluster.parameters.x, 1.0);
+    // parameters.y contains normalized logarithmic age:
+    // 0 = youngest, 1 = oldest.
+    float ageNormalized = saturate(cluster.parameters.y);
+
+    // Bit 7 identifies this color as cluster age rather than stellar BP-RP.
+    uint age7 = (uint)round(ageNormalized * 127.0);
+    uint color8 = 0x80u | age7;
+
+    [loop]
+    for (uint eye = 0; eye < _EyeCount; eye++)
+    {
+        float3 eyePosition;
+        float4 clip;
+        float viewDepth;
+        if (eye == 0)
+        {
+            eyePosition = _EyePosition0.xyz;
+            clip = mul(_ViewProj0, float4(clusterPosition, 1.0));
+            viewDepth = -mul(_View0, float4(clusterPosition, 1.0)).z;
+        }
+        else
+        {
+            eyePosition = _EyePosition1.xyz;
+            clip = mul(_ViewProj1, float4(clusterPosition, 1.0));
+            viewDepth = -mul(_View1, float4(clusterPosition, 1.0)).z;
+        }
+
+        if (clip.w <= 0.0 || viewDepth <= 0.0)
+            continue;
+
+        float2 ndc = clip.xy / clip.w;
+        if (ndc.x < -1.0 || ndc.x > 1.0 || ndc.y < -1.0 || ndc.y > 1.0)
+            continue;
+
+        float3 toCluster = clusterPosition - eyePosition;
+        float distanceSquared = max(dot(toCluster, toCluster), 1e-12);
+        float distanceFactor = 100.0 / distanceSquared;
+
+        // Approximate integrated cluster luminosity from its total stellar mass.
+        float intrinsicLuminance =
+            clusterMassSolar * SOLAR_LUMINOSITY_FROM_ABS_MAG *
+            _BrightnessMultiplier * _ClusterBrightnessScale;
+        float luminance = intrinsicLuminance * distanceFactor;
+        if (luminance <= 0.0)
+            continue;
+
+        uint depth24 = (uint)round(
+            saturate(viewDepth / max(_DepthMax, 1.0)) * 16777214.0);
+        uint packedDepthColor = (depth24 << 8) | color8;
+
+        float2 screenPosition = float2(
+            (ndc.x * 0.5 + 0.5) * _Width,
+            (-ndc.y * 0.5 + 0.5) * _Height
+        ) - 0.5;
+
+        // Cluster core: render exactly like an ordinary 2x2 star.
+        int2 basePixel = int2(floor(screenPosition));
+        float2 fraction = frac(screenPosition);
+        float wx = fraction.x;
+        float wy = fraction.y;
+
+        AddClusterCoreContribution(
+            uint2(basePixel), eye, luminance * (1.0 - wx) * (1.0 - wy), packedDepthColor);
+        AddClusterCoreContribution(
+            uint2(basePixel + int2(1, 0)), eye, luminance * wx * (1.0 - wy), packedDepthColor);
+        AddClusterCoreContribution(
+            uint2(basePixel + int2(0, 1)), eye, luminance * (1.0 - wx) * wy, packedDepthColor);
+        AddClusterCoreContribution(
+            uint2(basePixel + int2(1, 1)), eye, luminance * wx * wy, packedDepthColor);
+
+        // Cluster bloom is an extended, normalized 2D Gaussian. Its screen-space
+        // support radius is mapped logarithmically from cluster mass on the CPU.
+        // It no longer depends on physical cluster radius or camera distance.
+        float clusterGlowTotal =
+            luminance * _StarBloomIntensity * _ClusterGlowScale;
+        if (clusterGlowTotal <= 0.0 || haloSupportRadiusPixels <= 0.0)
+            continue;
+
+        float maxSupport = max(_ClusterMaxHaloRadiusPixels, 1.5);
+        float supportRadius = clamp(
+            haloSupportRadiusPixels * _ClusterHaloRadiusScale,
+            1.5,
+            maxSupport);
+        float sigmaPixels = max(supportRadius / 3.0, 0.5);
+        int support = (int)ceil(supportRadius);
+        float sigmaSquared2 = max(2.0 * sigmaPixels * sigmaPixels, 1e-4);
+
+        int2 minPixel = int2(floor(screenPosition)) - support;
+        int2 maxPixel = int2(floor(screenPosition)) + support;
+
+        // Normalize over the complete kernel, including off-screen pixels. This
+        // avoids boosting a cluster when its halo is clipped by the screen edge.
+        float weightSum = 0.0;
+        [loop]
+        for (int sumY = minPixel.y; sumY <= maxPixel.y; sumY++)
+        {
+            [loop]
+            for (int sumX = minPixel.x; sumX <= maxPixel.x; sumX++)
+            {
+                float2 delta = float2(sumX, sumY) - screenPosition;
+                float radiusSquared = dot(delta, delta);
+                if (radiusSquared > supportRadius * supportRadius)
+                    continue;
+
+                weightSum += exp(-radiusSquared / sigmaSquared2);
+            }
+        }
+
+        if (weightSum <= 1e-8)
+            continue;
+
+        [loop]
+        for (int glowY = minPixel.y; glowY <= maxPixel.y; glowY++)
+        {
+            [loop]
+            for (int glowX = minPixel.x; glowX <= maxPixel.x; glowX++)
+            {
+                float2 delta = float2(glowX, glowY) - screenPosition;
+                float radiusSquared = dot(delta, delta);
+                if (radiusSquared > supportRadius * supportRadius)
+                    continue;
+
+                float weight = exp(-radiusSquared / sigmaSquared2) / weightSum;
+                AddClusterGlowContribution(
+                    int2(glowX, glowY), eye, clusterGlowTotal * weight, packedDepthColor);
+            }
+        }
     }
 }

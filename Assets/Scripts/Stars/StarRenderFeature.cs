@@ -17,6 +17,7 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
 
     private StarRasterizer rasterizer;
     private DustSpriteRenderer dustSpriteRenderer;
+    private ClusterStarDataProvider clusterStarDataProvider;
     private StarRenderPass renderPass;
     private StarFinalCompositePass finalCompositePass;
     private readonly StarFrameState frameState = new StarFrameState();
@@ -63,7 +64,11 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
             dustSpriteRenderer.SetTargetCamera(cameraData.camera);
         }
 
+        if (clusterStarDataProvider == null)
+            clusterStarDataProvider = FindAnyObjectByType<ClusterStarDataProvider>();
+
         renderPass.SetDustSpriteRenderer(dustSpriteRenderer);
+        renderPass.SetClusterStarDataProvider(clusterStarDataProvider);
         frameState.ready = false;
 
         if (rasterizer == null || !rasterizer.enabled)
@@ -174,6 +179,7 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
         private StarRasterizer rasterizer;
         private readonly StarFrameState frameState;
         private DustSpriteRenderer dustSpriteRenderer;
+        private ClusterStarDataProvider clusterStarDataProvider;
         private bool dustPassWarningLogged;
 
         private GraphicsBuffer starLuminance;
@@ -198,6 +204,14 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
         private static readonly int StarBloomLuminanceID = Shader.PropertyToID("_StarBloomLuminance");
         private static readonly int StarDepthColorID = Shader.PropertyToID("_StarDepthColor");
         private static readonly int StarsID = Shader.PropertyToID("_Stars");
+        private static readonly int ClustersID = Shader.PropertyToID("_Clusters");
+        private static readonly int ClusterCountID = Shader.PropertyToID("_ClusterCount");
+        private static readonly int ClusterBrightnessScaleID = Shader.PropertyToID("_ClusterBrightnessScale");
+        private static readonly int ClusterGlowScaleID = Shader.PropertyToID("_ClusterGlowScale");
+        private static readonly int ClusterHaloRadiusScaleID = Shader.PropertyToID("_ClusterHaloRadiusScale");
+        private static readonly int ClusterMaxHaloRadiusPixelsID = Shader.PropertyToID("_ClusterMaxHaloRadiusPixels");
+        private static readonly int ProjectionScaleY0ID = Shader.PropertyToID("_ProjectionScaleY0");
+        private static readonly int ProjectionScaleY1ID = Shader.PropertyToID("_ProjectionScaleY1");
         private static readonly int ViewProj0ID = Shader.PropertyToID("_ViewProj0");
         private static readonly int ViewProj1ID = Shader.PropertyToID("_ViewProj1");
         private static readonly int View0ID = Shader.PropertyToID("_View0");
@@ -234,6 +248,7 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
 
         public void SetRasterizer(StarRasterizer value) => rasterizer = value;
         public void SetDustSpriteRenderer(DustSpriteRenderer value) => dustSpriteRenderer = value;
+        public void SetClusterStarDataProvider(ClusterStarDataProvider value) => clusterStarDataProvider = value;
 
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
         {
@@ -286,6 +301,18 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
             BufferHandle bloomLuminanceHandle = renderGraph.ImportBuffer(starBloomLuminance);
             BufferHandle depthColorHandle = renderGraph.ImportBuffer(starDepthColor);
 
+            GraphicsBuffer clusterGpuBuffer = clusterStarDataProvider != null
+                ? clusterStarDataProvider.GpuBuffer
+                : null;
+            int clusterCount = clusterStarDataProvider != null
+                ? clusterStarDataProvider.VisibleCount
+                : 0;
+            BufferHandle clusterBufferHandle = default;
+            if (clusterGpuBuffer != null && clusterCount > 0)
+                clusterBufferHandle = renderGraph.ImportBuffer(clusterGpuBuffer);
+            else
+                clusterCount = 0;
+
             GetCameraMatrices(
                 cameraData,
                 camera,
@@ -294,7 +321,9 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
                 out Matrix4x4 viewLeft,
                 out Matrix4x4 viewRight,
                 out Vector4 eyePositionLeft,
-                out Vector4 eyePositionRight);
+                out Vector4 eyePositionRight,
+                out float projectionScaleY0,
+                out float projectionScaleY1);
 
             AddComputePass(
                 renderGraph,
@@ -313,7 +342,15 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
                 viewRight,
                 eyePositionLeft,
                 eyePositionRight,
-                starDepthMax);
+                starDepthMax,
+                clusterBufferHandle,
+                clusterCount,
+                clusterStarDataProvider != null ? clusterStarDataProvider.ClusterBrightnessScale : 1f,
+                clusterStarDataProvider != null ? clusterStarDataProvider.ClusterGlowScale : 1f,
+                clusterStarDataProvider != null ? clusterStarDataProvider.ClusterHaloRadiusScale : 1f,
+                clusterStarDataProvider != null ? clusterStarDataProvider.MaxClusterHaloRadiusPixels : 16f,
+                projectionScaleY0,
+                projectionScaleY1);
 
             TextureHandle starHDR = CreateTexture(
                 renderGraph,
@@ -496,7 +533,15 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
             Matrix4x4 view1,
             Vector4 eyePosition0,
             Vector4 eyePosition1,
-            float depthMax)
+            float depthMax,
+            BufferHandle clusters,
+            int clusterCount,
+            float clusterBrightnessScale,
+            float clusterGlowScale,
+            float clusterHaloRadiusScale,
+            float clusterMaxHaloRadiusPixels,
+            float projectionScaleY0,
+            float projectionScaleY1)
         {
             using (var builder = renderGraph.AddComputePass<ComputePassData>(
                 "Star Rasterization", out ComputePassData data))
@@ -504,6 +549,15 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
                 data.computeShader = rasterizer.RasterizerCompute;
                 data.clearKernel = rasterizer.ClearKernel;
                 data.rasterizeKernel = rasterizer.RasterizeKernel;
+                data.clusterRasterizeKernel = rasterizer.ClusterRasterizeKernel;
+                data.clusters = clusters;
+                data.clusterCount = clusterCount;
+                data.clusterBrightnessScale = clusterBrightnessScale;
+                data.clusterGlowScale = clusterGlowScale;
+                data.clusterHaloRadiusScale = clusterHaloRadiusScale;
+                data.clusterMaxHaloRadiusPixels = clusterMaxHaloRadiusPixels;
+                data.projectionScaleY0 = projectionScaleY0;
+                data.projectionScaleY1 = projectionScaleY1;
                 data.luminance = luminance;
                 data.bloomLuminance = bloomLuminance;
                 data.depthColor = depthColor;
@@ -534,6 +588,9 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
 
                 for (int i = 0; i < data.starBuffers.Length; i++)
                     builder.UseBuffer(data.starBuffers[i], AccessFlags.Read);
+
+                if (data.clusterCount > 0)
+                    builder.UseBuffer(data.clusters, AccessFlags.Read);
 
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc(
@@ -763,6 +820,28 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
                     1,
                     1);
             }
+            if (data.clusterCount > 0)
+            {
+                int kernel = data.clusterRasterizeKernel;
+                context.cmd.SetComputeBufferParam(shader, kernel, ClustersID, data.clusters);
+                context.cmd.SetComputeBufferParam(shader, kernel, StarLuminanceID, data.luminance);
+                context.cmd.SetComputeBufferParam(shader, kernel, StarBloomLuminanceID, data.bloomLuminance);
+                context.cmd.SetComputeBufferParam(shader, kernel, StarDepthColorID, data.depthColor);
+                context.cmd.SetComputeIntParam(shader, ClusterCountID, data.clusterCount);
+                context.cmd.SetComputeFloatParam(shader, ClusterBrightnessScaleID, data.clusterBrightnessScale);
+                context.cmd.SetComputeFloatParam(shader, ClusterGlowScaleID, data.clusterGlowScale);
+                context.cmd.SetComputeFloatParam(shader, ClusterHaloRadiusScaleID, data.clusterHaloRadiusScale);
+                context.cmd.SetComputeFloatParam(shader, ClusterMaxHaloRadiusPixelsID, data.clusterMaxHaloRadiusPixels);
+                context.cmd.SetComputeFloatParam(shader, ProjectionScaleY0ID, data.projectionScaleY0);
+                context.cmd.SetComputeFloatParam(shader, ProjectionScaleY1ID, data.projectionScaleY1);
+
+                context.cmd.DispatchCompute(
+                    shader,
+                    kernel,
+                    Mathf.CeilToInt(data.clusterCount / 64f),
+                    1,
+                    1);
+            }
         }
 
         private static void ExecuteStarBufferPass(StarBufferPassData data, RasterGraphContext context)
@@ -824,7 +903,9 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
             out Matrix4x4 viewLeft,
             out Matrix4x4 viewRight,
             out Vector4 eyePositionLeft,
-            out Vector4 eyePositionRight)
+            out Vector4 eyePositionRight,
+            out float projectionScaleY0,
+            out float projectionScaleY1)
         {
             if (cameraData.xr.enabled && cameraData.xr.viewCount >= 2)
             {
@@ -832,6 +913,8 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
                 Matrix4x4 projectionLeft = GL.GetGPUProjectionMatrix(cameraData.xr.GetProjMatrix(0), true);
                 viewRight = cameraData.xr.GetViewMatrix(1);
                 Matrix4x4 projectionRight = GL.GetGPUProjectionMatrix(cameraData.xr.GetProjMatrix(1), true);
+                projectionScaleY0 = Mathf.Abs(projectionLeft.m11);
+                projectionScaleY1 = Mathf.Abs(projectionRight.m11);
 
                 viewProjLeft = projectionLeft * viewLeft;
                 viewProjRight = projectionRight * viewRight;
@@ -845,6 +928,8 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
             {
                 viewLeft = camera.worldToCameraMatrix;
                 Matrix4x4 projection = GL.GetGPUProjectionMatrix(camera.projectionMatrix, true);
+                projectionScaleY0 = Mathf.Abs(projection.m11);
+                projectionScaleY1 = projectionScaleY0;
                 viewProjLeft = projection * viewLeft;
 
                 viewRight = viewLeft;
@@ -976,6 +1061,15 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
             public ComputeShader computeShader;
             public int clearKernel;
             public int rasterizeKernel;
+            public int clusterRasterizeKernel;
+            public BufferHandle clusters;
+            public int clusterCount;
+            public float clusterBrightnessScale;
+            public float clusterGlowScale;
+            public float clusterHaloRadiusScale;
+            public float clusterMaxHaloRadiusPixels;
+            public float projectionScaleY0;
+            public float projectionScaleY1;
             public BufferHandle luminance;
             public BufferHandle bloomLuminance;
             public BufferHandle depthColor;

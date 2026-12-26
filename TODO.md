@@ -14,8 +14,6 @@
 
 - add options to close the menu easier (an X button?)
 
-- make clusters as stars gloom instead of sprites (chec if the distance will work properly with dust sprites? cuz its a shader too)
-
 - in VR move the achievement badge closer to center
 - disable achievement badge + landmark counter when not gaming mode
 
@@ -27,6 +25,7 @@
 # DONE:
 
 - changed shaders of stars + dust + landmarks
+- turned clusters into shaders as stars
 
 # BONUS:
 

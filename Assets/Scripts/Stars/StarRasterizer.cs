@@ -28,11 +28,13 @@ public sealed class StarRasterizer : MonoBehaviour
 
     private int clearKernel;
     private int rasterizeKernel;
+    private int clusterRasterizeKernel;
 
     public ComputeShader RasterizerCompute => rasterizerCompute;
     public StarBufferProvider StarLoader => starLoader;
     public int ClearKernel => clearKernel;
     public int RasterizeKernel => rasterizeKernel;
+    public int ClusterRasterizeKernel => clusterRasterizeKernel;
     public float BrightnessMultiplier => brightnessMultiplier;
     public float StorageScale => storageScale;
     public float StorageScaleInverse => 1.0f / Mathf.Max(storageScale, 1e-8f);
@@ -61,6 +63,7 @@ public sealed class StarRasterizer : MonoBehaviour
 
         clearKernel = rasterizerCompute.FindKernel("ClearKernel");
         rasterizeKernel = rasterizerCompute.FindKernel("RasterizeKernel");
+        clusterRasterizeKernel = rasterizerCompute.FindKernel("RasterizeClustersKernel");
 
         if (starLoader == null)
             starLoader = GetComponent<StarBufferProvider>();
