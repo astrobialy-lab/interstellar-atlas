@@ -58,7 +58,6 @@ public class ClusterFilterMenu : MonoBehaviour
             canvasRoot = transform;
 
         Transform closeTransform = canvasRoot.Find("Panel/Close");
-
         if (closeTransform == null)
         {
             Debug.LogWarning(
@@ -67,7 +66,6 @@ public class ClusterFilterMenu : MonoBehaviour
         }
 
         closeButton = closeTransform.GetComponent<Button>();
-
         if (closeButton == null)
             closeButton = closeTransform.GetComponentInChildren<Button>(true);
 
@@ -95,9 +93,7 @@ public class ClusterFilterMenu : MonoBehaviour
     public void OpenMenu()
     {
         LoadCurrentSettings();
-
         gameObject.SetActive(true);
-
         Canvas.ForceUpdateCanvases();
     }
 
@@ -109,211 +105,119 @@ public class ClusterFilterMenu : MonoBehaviour
     public void ToggleMenu()
     {
         if (IsOpen())
-        {
             CloseMenu();
-        }
         else
-        {
             OpenMenu();
-        }
     }
 
-    /*
-     * Loads the actual settings currently stored
-     * in GaiaClusterFilter into the UI.
-     */
     private void LoadCurrentSettings()
     {
         if (clusterFilter == null)
         {
-            Debug.LogError(
-                "ClusterFilterMenu: " +
-                "Cluster Filter is not assigned."
-            );
-
+            Debug.LogError("ClusterFilterMenu: Cluster Filter is not assigned.");
             return;
         }
 
-        GaiaClusterFilterSettings settings =
-            clusterFilter.CreateSnapshot();
+        GaiaClusterFilterSettings settings = clusterFilter.CreateSnapshot();
 
         if (membershipToggle != null)
             membershipToggle.isOn = settings.useMembershipProbability;
-
         if (membershipInput != null)
-            membershipInput.text = settings.minMembershipProbability.ToString(
-                CultureInfo.InvariantCulture
-            );
+            membershipInput.text = settings.minMembershipProbability.ToString(CultureInfo.InvariantCulture);
 
         if (ageToggle != null)
             ageToggle.isOn = settings.useAgeRange;
-
         if (minAgeInput != null)
-            minAgeInput.text = settings.minLogAge.ToString(
-                CultureInfo.InvariantCulture
-            );
-
+            minAgeInput.text = settings.minLogAge.ToString(CultureInfo.InvariantCulture);
         if (maxAgeInput != null)
-            maxAgeInput.text = settings.maxLogAge.ToString(
-                CultureInfo.InvariantCulture
-            );
+            maxAgeInput.text = settings.maxLogAge.ToString(CultureInfo.InvariantCulture);
 
         if (distanceToggle != null)
             distanceToggle.isOn = settings.useDistanceRange;
-
         if (minDistanceInput != null)
-            minDistanceInput.text = settings.minDistancePc.ToString(
-                CultureInfo.InvariantCulture
-            );
-
+            minDistanceInput.text = settings.minDistancePc.ToString(CultureInfo.InvariantCulture);
         if (maxDistanceInput != null)
-            maxDistanceInput.text = settings.maxDistancePc.ToString(
-                CultureInfo.InvariantCulture
-            );
+            maxDistanceInput.text = settings.maxDistancePc.ToString(CultureInfo.InvariantCulture);
 
         if (totalMassToggle != null)
             totalMassToggle.isOn = settings.useTotalMassRange;
-
         if (minMassInput != null)
-            minMassInput.text = settings.minTotalMass.ToString(
-                CultureInfo.InvariantCulture
-            );
-
+            minMassInput.text = settings.minTotalMass.ToString(CultureInfo.InvariantCulture);
         if (maxMassInput != null)
-            maxMassInput.text = settings.maxTotalMass.ToString(
-                CultureInfo.InvariantCulture
-            );
+            maxMassInput.text = settings.maxTotalMass.ToString(CultureInfo.InvariantCulture);
 
         if (requireRjToggle != null)
             requireRjToggle.isOn = settings.requireInRj;
-
         if (requireRtToggle != null)
             requireRtToggle.isOn = settings.requireInRt;
 
         if (typeCodeToggle != null)
             typeCodeToggle.isOn = settings.useTypeCode;
-
         if (typeCodeInput != null)
-            typeCodeInput.text = settings.typeCode.ToString(
-                CultureInfo.InvariantCulture
-            );
+            typeCodeInput.text = settings.typeCode.ToString(CultureInfo.InvariantCulture);
     }
 
-    /*
-     * Applies the values currently shown in the UI
-     * to GaiaClusterFilter.
-     */
     public void ApplyFilter()
     {
         if (clusterFilter == null)
         {
-            Debug.LogError(
-                "ClusterFilterMenu: " +
-                "Cluster Filter is not assigned."
-            );
-
+            Debug.LogError("ClusterFilterMenu: Cluster Filter is not assigned.");
             return;
         }
 
-        GaiaClusterFilterSettings settings =
-            clusterFilter.CreateSnapshot();
+        GaiaClusterFilterSettings settings = clusterFilter.CreateSnapshot();
 
-        settings.useMembershipProbability =
-            membershipToggle != null &&
-            membershipToggle.isOn;
+        settings.useMembershipProbability = membershipToggle != null && membershipToggle.isOn;
+        settings.minMembershipProbability = ParseFloat(membershipInput, settings.minMembershipProbability);
 
-        settings.minMembershipProbability =
-            ParseFloat(membershipInput, settings.minMembershipProbability);
+        settings.useAgeRange = ageToggle != null && ageToggle.isOn;
+        settings.minLogAge = ParseFloat(minAgeInput, settings.minLogAge);
+        settings.maxLogAge = ParseFloat(maxAgeInput, settings.maxLogAge);
 
-        settings.useAgeRange =
-            ageToggle != null &&
-            ageToggle.isOn;
+        settings.useDistanceRange = distanceToggle != null && distanceToggle.isOn;
+        settings.minDistancePc = ParseFloat(minDistanceInput, settings.minDistancePc);
+        settings.maxDistancePc = ParseFloat(maxDistanceInput, settings.maxDistancePc);
 
-        settings.minLogAge =
-            ParseFloat(minAgeInput, settings.minLogAge);
+        settings.useTotalMassRange = totalMassToggle != null && totalMassToggle.isOn;
+        settings.minTotalMass = ParseFloat(minMassInput, settings.minTotalMass);
+        settings.maxTotalMass = ParseFloat(maxMassInput, settings.maxTotalMass);
 
-        settings.maxLogAge =
-            ParseFloat(maxAgeInput, settings.maxLogAge);
+        settings.requireInRj = requireRjToggle != null && requireRjToggle.isOn;
+        settings.requireInRt = requireRtToggle != null && requireRtToggle.isOn;
 
-        settings.useDistanceRange =
-            distanceToggle != null &&
-            distanceToggle.isOn;
-
-        settings.minDistancePc =
-            ParseFloat(minDistanceInput, settings.minDistancePc);
-
-        settings.maxDistancePc =
-            ParseFloat(maxDistanceInput, settings.maxDistancePc);
-
-        settings.useTotalMassRange =
-            totalMassToggle != null &&
-            totalMassToggle.isOn;
-
-        settings.minTotalMass =
-            ParseFloat(minMassInput, settings.minTotalMass);
-
-        settings.maxTotalMass =
-            ParseFloat(maxMassInput, settings.maxTotalMass);
-
-        settings.requireInRj =
-            requireRjToggle != null &&
-            requireRjToggle.isOn;
-
-        settings.requireInRt =
-            requireRtToggle != null &&
-            requireRtToggle.isOn;
-
-        settings.useTypeCode =
-            typeCodeToggle != null &&
-            typeCodeToggle.isOn;
-
+        settings.useTypeCode = typeCodeToggle != null && typeCodeToggle.isOn;
         int typeCode = ParseInt(typeCodeInput, settings.typeCode);
-
         settings.typeCode = (byte)Mathf.Clamp(typeCode, 0, 255);
 
         clusterFilter.ApplySettings(settings);
     }
 
-    /*
-     * Closes the menu without changing
-     * the actual filter settings.
-     */
     public void CancelChanges()
     {
         CloseMenu();
     }
 
-    private float ParseFloat(TMP_InputField input, float fallback)
+    private static float ParseFloat(TMP_InputField input, float fallback)
     {
         if (input == null)
             return fallback;
 
-        if (float.TryParse(
+        return float.TryParse(
             input.text,
             NumberStyles.Float,
             CultureInfo.InvariantCulture,
-            out float value))
-        {
-            return value;
-        }
-
-        return fallback;
+            out float value) ? value : fallback;
     }
 
-    private int ParseInt(TMP_InputField input, int fallback)
+    private static int ParseInt(TMP_InputField input, int fallback)
     {
         if (input == null)
             return fallback;
 
-        if (int.TryParse(
+        return int.TryParse(
             input.text,
             NumberStyles.Integer,
             CultureInfo.InvariantCulture,
-            out int value))
-        {
-            return value;
-        }
-
-        return fallback;
+            out int value) ? value : fallback;
     }
 }

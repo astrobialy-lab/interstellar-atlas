@@ -7274,8 +7274,8 @@ GameObject:
   - component: {fileID: 890065369}
   - component: {fileID: 890065368}
   - component: {fileID: 890065367}
-  - component: {fileID: 890065366}
   - component: {fileID: 890065365}
+  - component: {fileID: 890065366}
   - component: {fileID: 890065371}
   m_Layer: 5
   m_Name: BackgroundCreditCanvas
@@ -7316,6 +7316,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SplashScreen
   splashDuration: 3
+  menuController: {fileID: 0}
 --- !u!114 &890065367
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8302,7 +8303,7 @@ MonoBehaviour:
   medalCorner: {fileID: 2081104714}
   landmarkProgressText: {fileID: 858598190}
   pcMedalCornerPosition: {x: -30, y: -30}
-  vrMedalCornerPosition: {x: -100, y: -100}
+  vrMedalCornerPosition: {x: -170, y: -170}
   sparkleLayer: {fileID: 2058649773}
   sparkleSprite: {fileID: 21300000, guid: 0513e3164d0668b40929209a3d6f8d90, type: 3}
   starSprite: {fileID: 21300000, guid: 5d1b28738b5fcbb459dc648946275c34, type: 3}
@@ -10072,8 +10073,8 @@ GameObject:
   - component: {fileID: 1167007164}
   - component: {fileID: 1167007163}
   - component: {fileID: 1167007162}
-  - component: {fileID: 1167007161}
   - component: {fileID: 1167007160}
+  - component: {fileID: 1167007161}
   - component: {fileID: 1167007166}
   m_Layer: 5
   m_Name: TechnionLogoCanvas
@@ -10114,6 +10115,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SplashScreen
   splashDuration: 3
+  menuController: {fileID: 0}
 --- !u!114 &1167007162
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13431,16 +13433,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GalacticOrientationCompass
   viewerCamera: {fileID: 330585546}
   uiPanel: {fileID: 1606889566}
-  localPosition: {x: 0, y: 0, z: 1}
+  viewportX: 0.5
+  viewportY: 0.5
+  positionOffset: {x: 0, y: 0}
   compassScale: 0.4
-  axisLength: 0.16
-  axisWidth: 0.012
+  axisLength: 55
+  axisWidth: 4
   labelFontSize: 28
   labelOffset: 20
   labelBoxSize: {x: 60, y: 50}
   galacticXColor: {r: 1, g: 0.2, b: 0.2, a: 1}
   galacticYColor: {r: 0.2, g: 1, b: 0.3, a: 1}
   galacticZColor: {r: 0.25, g: 0.55, b: 1, a: 1}
+  projectionThreshold: 0.05
 --- !u!114 &1666570265
 MonoBehaviour:
   m_ObjectHideFlags: 0

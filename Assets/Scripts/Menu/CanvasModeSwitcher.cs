@@ -1,6 +1,8 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Management;
 
+[DisallowMultipleComponent]
 public class CanvasModeSwitcher : MonoBehaviour
 {
     public enum VRCanvasMode
@@ -20,7 +22,7 @@ public class CanvasModeSwitcher : MonoBehaviour
     private bool initialized;
 
     private const float WorldSpaceDistance = 5f;
-    private float WorldSpaceScale => WorldSpaceDistance / 500f;
+    private const float WorldSpaceScale = WorldSpaceDistance / 500f;
 
     private void Start()
     {
@@ -39,8 +41,8 @@ public class CanvasModeSwitcher : MonoBehaviour
                 canvas.renderMode = RenderMode.WorldSpace;
                 canvas.transform.localScale = Vector3.one * WorldSpaceScale;
 
-                canvas.GetComponent<RectTransform>().sizeDelta =
-                    new Vector2(950f, 520f);
+                RectTransform rectTransform = canvas.GetComponent<RectTransform>();
+                rectTransform.sizeDelta = new Vector2(950f, 520f);
 
                 PositionInFrontOfPlayer();
             }
@@ -49,7 +51,6 @@ public class CanvasModeSwitcher : MonoBehaviour
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.planeDistance = WorldSpaceDistance;
 
-                // Scale every direct child of the Canvas.
                 for (int i = 0; i < transform.childCount; i++)
                 {
                     Transform child = transform.GetChild(i);
@@ -63,15 +64,18 @@ public class CanvasModeSwitcher : MonoBehaviour
         }
 
         initialized = true;
+        RefreshCanvas();
     }
 
     private void OnEnable()
     {
-        if (initialized && isVR &&
-            vrCanvasMode == VRCanvasMode.WorldSpace)
-        {
+        if (!initialized)
+            return;
+
+        if (isVR && vrCanvasMode == VRCanvasMode.WorldSpace)
             PositionInFrontOfPlayer();
-        }
+
+        RefreshCanvas();
     }
 
     private void PositionInFrontOfPlayer()
@@ -80,7 +84,13 @@ public class CanvasModeSwitcher : MonoBehaviour
 
         if (cam == null)
         {
-            Debug.LogWarning("CanvasModeSwitcher: No camera assigned.");
+            cam = Camera.main;
+            canvas.worldCamera = cam;
+        }
+
+        if (cam == null)
+        {
+            Debug.LogWarning("CanvasModeSwitcher: No camera assigned.", this);
             return;
         }
 
@@ -88,5 +98,17 @@ public class CanvasModeSwitcher : MonoBehaviour
             cam.transform.position + cam.transform.forward * WorldSpaceDistance;
 
         canvas.transform.rotation = cam.transform.rotation;
+    }
+
+    private void RefreshCanvas()
+    {
+        Canvas.ForceUpdateCanvases();
+
+        TMP_Text[] texts = GetComponentsInChildren<TMP_Text>(true);
+
+        foreach (TMP_Text text in texts)
+            text.ForceMeshUpdate(true, true);
+
+        Canvas.ForceUpdateCanvases();
     }
 }

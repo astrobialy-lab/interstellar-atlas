@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -7,39 +6,49 @@ using UnityEngine.UI;
 public class GalacticOrientationCompass : MonoBehaviour
 {
     [Header("References")]
-    [Tooltip("Usually XR Origin / Camera Offset / Main Camera.")]
+    [Tooltip("XR Main Camera or PC Main Camera.")]
     public Transform viewerCamera;
 
-    [Tooltip("Assign the Panel that contains your UI.")]
+    [Tooltip("Panel containing the compass UI.")]
     public RectTransform uiPanel;
 
     [Header("HUD Placement")]
-    [Tooltip("Position relative to the viewer camera.")]
-    public Vector3 localPosition = new Vector3(0f, 0f, 1.0f);
+    [Range(0f, 1f)]
+    public float viewportX = 0.5f;
 
-    [Tooltip("Overall compass size on both PC and VR.")]
-    public float compassScale = 0.4f;
+    [Range(0f, 1f)]
+    public float viewportY = 0.5f;
 
-    [Header("Axis Appearance")]
-    public float axisLength = 0.16f;
-    public float axisWidth = 0.012f;
+    public Vector2 positionOffset = Vector2.zero;
+
+    [Header("Compass Size")]
+    public float compassScale = 1f;
+    public float axisLength = 55f;
+    public float axisWidth = 4f;
 
     [Header("Axis Labels")]
-    public float labelFontSize = 28f;
-    public float labelOffset = 20f;
-    public Vector2 labelBoxSize = new Vector2(60f, 50f);
+    public float labelFontSize = 24f;
+    public float labelOffset = 15f;
+    public Vector2 labelBoxSize = new Vector2(50f, 40f);
 
     [Header("Axis Colors")]
     public Color galacticXColor =
-        new Color(1.0f, 0.2f, 0.2f, 1.0f);
+        new Color(1f, 0.2f, 0.2f, 1f);
 
     public Color galacticYColor =
-        new Color(0.2f, 1.0f, 0.3f, 1.0f);
+        new Color(0.2f, 1f, 0.3f, 1f);
 
     public Color galacticZColor =
-        new Color(0.25f, 0.55f, 1.0f, 1.0f);
+        new Color(0.25f, 0.55f, 1f, 1f);
 
-    private readonly List<Image> axisImages = new List<Image>();
+    [Header("Projection")]
+    [Tooltip("Hide an axis when its 2D projection is almost zero.")]
+    [Range(0.001f, 0.1f)]
+    public float projectionThreshold = 0.05f;
+
+    private readonly List<Image> axisImages =
+        new List<Image>();
+
     private readonly List<RectTransform> axisRects =
         new List<RectTransform>();
 
@@ -49,10 +58,11 @@ public class GalacticOrientationCompass : MonoBehaviour
     private readonly List<RectTransform> labelRects =
         new List<RectTransform>();
 
-    // Galactic simulation axes expressed in Unity world coordinates:
-    // +Xgal = Unity +X
-    // +Ygal = Unity +Z
-    // +Zgal = Unity +Y
+    // Galactic axes expressed in Unity world coordinates:
+    //
+    // +X Galactic = +X Unity
+    // +Y Galactic = +Z Unity
+    // +Z Galactic = +Y Unity
     private readonly Vector3[] axisDirections =
     {
         Vector3.right,
@@ -67,9 +77,6 @@ public class GalacticOrientationCompass : MonoBehaviour
 
     private GameObject compassAnchor;
     private RectTransform compassRect;
-
-    private Canvas uiCanvas;
-    private Camera viewerUnityCamera;
 
     private Texture2D whiteTexture;
     private Sprite whiteSprite;
@@ -109,11 +116,11 @@ public class GalacticOrientationCompass : MonoBehaviour
     {
         ResolveReferences();
 
-        if (viewerCamera == null ||
-            viewerUnityCamera == null ||
-            uiPanel == null ||
-            uiCanvas == null)
+        if (viewerCamera == null || uiPanel == null)
         {
+            if (compassAnchor != null)
+                compassAnchor.SetActive(false);
+
             return;
         }
 
@@ -138,9 +145,6 @@ public class GalacticOrientationCompass : MonoBehaviour
         if (viewerCamera == null && Camera.main != null)
             viewerCamera = Camera.main.transform;
 
-        if (viewerCamera != null && viewerUnityCamera == null)
-            viewerUnityCamera = viewerCamera.GetComponent<Camera>();
-
         if (uiPanel == null)
         {
             GameObject panelObject = GameObject.Find("Panel");
@@ -148,9 +152,6 @@ public class GalacticOrientationCompass : MonoBehaviour
             if (panelObject != null)
                 uiPanel = panelObject.GetComponent<RectTransform>();
         }
-
-        if (uiPanel != null)
-            uiCanvas = uiPanel.GetComponentInParent<Canvas>();
     }
 
     private void BuildCompass()
@@ -160,13 +161,8 @@ public class GalacticOrientationCompass : MonoBehaviour
 
         ResolveReferences();
 
-        if (viewerCamera == null ||
-            viewerUnityCamera == null ||
-            uiPanel == null ||
-            uiCanvas == null)
-        {
+        if (viewerCamera == null || uiPanel == null)
             return;
-        }
 
         isBuilding = true;
 
@@ -179,7 +175,8 @@ public class GalacticOrientationCompass : MonoBehaviour
 
         compassAnchor.transform.SetParent(uiPanel, false);
 
-        compassRect = compassAnchor.GetComponent<RectTransform>();
+        compassRect =
+            compassAnchor.GetComponent<RectTransform>();
 
         compassRect.anchorMin = new Vector2(0.5f, 0.5f);
         compassRect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -195,6 +192,8 @@ public class GalacticOrientationCompass : MonoBehaviour
         CreateAxis("Galactic X", "X", galacticXColor);
         CreateAxis("Galactic Y", "Y", galacticYColor);
         CreateAxis("Galactic Z", "Z", galacticZColor);
+
+        ApplyCanvasDrawOrder();
 
         isBuilding = false;
 
@@ -227,7 +226,7 @@ public class GalacticOrientationCompass : MonoBehaviour
         string labelText,
         Color color)
     {
-        // Create the axis line.
+        // Axis line.
         GameObject axisObject = new GameObject(
             axisName,
             typeof(RectTransform),
@@ -235,7 +234,9 @@ public class GalacticOrientationCompass : MonoBehaviour
             typeof(Image)
         );
 
-        axisObject.transform.SetParent(compassAnchor.transform, false);
+        axisObject.transform.SetParent(
+            compassAnchor.transform, false
+        );
 
         RectTransform rect =
             axisObject.GetComponent<RectTransform>();
@@ -243,7 +244,6 @@ public class GalacticOrientationCompass : MonoBehaviour
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.sizeDelta = Vector2.zero;
 
         Image image = axisObject.GetComponent<Image>();
         image.sprite = whiteSprite;
@@ -253,7 +253,7 @@ public class GalacticOrientationCompass : MonoBehaviour
         axisRects.Add(rect);
         axisImages.Add(image);
 
-        // Create the matching axis label.
+        // Axis label.
         GameObject labelObject = new GameObject(
             axisName + " Label",
             typeof(RectTransform),
@@ -289,42 +289,26 @@ public class GalacticOrientationCompass : MonoBehaviour
 
     private void UpdateCompass()
     {
-        if (compassRect == null)
+        if (compassRect == null || viewerCamera == null)
             return;
 
-        Vector3 anchorWorld =
-            viewerCamera.TransformPoint(localPosition);
+        // Position relative to the UI Panel.
+        Vector2 anchor = new Vector2(
+            Mathf.Clamp01(viewportX),
+            Mathf.Clamp01(viewportY)
+        );
 
-        if (!TryWorldToPanelLocal(
-            anchorWorld, out Vector2 anchorPanel))
-        {
-            compassAnchor.SetActive(false);
-            return;
-        }
+        compassRect.anchorMin = anchor;
+        compassRect.anchorMax = anchor;
+        compassRect.anchoredPosition = positionOffset;
 
-        compassAnchor.SetActive(true);
+        float scale = Mathf.Max(0f, compassScale);
 
-        compassRect.anchoredPosition = anchorPanel;
+        float currentAxisLength = axisLength * scale;
+        float currentAxisWidth = axisWidth * scale;
+        float currentLabelOffset = labelOffset * scale;
 
-        float worldAxisLength =
-            Mathf.Max(0f, axisLength) * compassScale;
-
-        float worldAxisWidth =
-            Mathf.Max(0f, axisWidth) * compassScale;
-
-        float panelWidth = 1f;
-
-        if (TryWorldToPanelLocal(
-            anchorWorld + viewerCamera.up * worldAxisWidth,
-            out Vector2 widthPoint))
-        {
-            panelWidth =
-                Vector2.Distance(anchorPanel, widthPoint);
-        }
-
-        panelWidth = Mathf.Max(0.1f, panelWidth);
-
-        for (int i = 0; i < axisImages.Count; i++)
+        for (int i = 0; i < axisDirections.Length; i++)
         {
             Image image = axisImages[i];
             RectTransform rect = axisRects[i];
@@ -338,24 +322,31 @@ public class GalacticOrientationCompass : MonoBehaviour
                 continue;
             }
 
-            Vector3 endpointWorld =
-                anchorWorld +
-                axisDirections[i] * worldAxisLength;
+            // Transform Galactic axis into camera-local coordinates.
+            Vector3 cameraAxis =
+                viewerCamera.InverseTransformDirection(
+                    axisDirections[i]
+                );
 
-            // Calculate depth in camera space.
-            Vector3 midpointWorld =
-                (anchorWorld + endpointWorld) * 0.5f;
+            // Orthographic projection onto the camera's 2D plane.
+            Vector2 projectedDirection = new Vector2(
+                cameraAxis.x,
+                cameraAxis.y
+            );
 
+            // Determine depth for rendering order.
+            // Camera-local +Z points away from the camera.
+            // Larger Z = farther away.
             drawDepths[i] =
-                viewerUnityCamera.transform
-                .InverseTransformPoint(midpointWorld).z;
+                cameraAxis.z * currentAxisLength * 0.5f;
 
             drawDepths[i + 3] =
-                viewerUnityCamera.transform
-                .InverseTransformPoint(endpointWorld).z;
+                cameraAxis.z * currentAxisLength;
 
-            if (!TryWorldToPanelLocal(
-                endpointWorld, out Vector2 endpointPanel))
+            // Hide axes pointing almost directly toward/away
+            // from the camera.
+            if (projectedDirection.sqrMagnitude <
+                projectionThreshold * projectionThreshold)
             {
                 image.enabled = false;
                 label.enabled = false;
@@ -365,48 +356,55 @@ public class GalacticOrientationCompass : MonoBehaviour
             image.enabled = true;
             label.enabled = true;
 
-            // Position and rotate the axis line.
-            Vector2 delta = endpointPanel - anchorPanel;
+            // IMPORTANT:
+            // Do NOT normalize this vector.
+            // Its magnitude represents the actual 2D
+            // projection of a constant-length 3D axis.
+            Vector2 delta =
+                projectedDirection * currentAxisLength;
 
-            float length = delta.magnitude;
+            float projectedLength = delta.magnitude;
 
             float angle =
                 Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
 
+            // Position and rotate the axis line.
             rect.anchoredPosition = delta * 0.5f;
-            rect.sizeDelta = new Vector2(length, panelWidth);
+
+            rect.sizeDelta = new Vector2(
+                projectedLength,
+                currentAxisWidth
+            );
+
             rect.localRotation =
                 Quaternion.Euler(0f, 0f, angle);
 
-            // Position the label beyond the axis endpoint.
-            Vector2 projectedDirection =
-                delta.sqrMagnitude > 0.0001f
-                    ? delta.normalized
-                    : Vector2.up;
-
-            float offset = labelOffset * compassScale;
+            // Label position.
+            Vector2 labelDirection =
+                projectedDirection.normalized;
 
             labelRect.anchoredPosition =
-                delta + projectedDirection * offset;
+                delta + labelDirection * currentLabelOffset;
 
             // Keep text upright.
             labelRect.localRotation = Quaternion.identity;
 
-            labelRect.sizeDelta = labelBoxSize * compassScale;
-            label.fontSize = labelFontSize * compassScale;
+            labelRect.sizeDelta = labelBoxSize * scale;
+            label.fontSize = labelFontSize * scale;
         }
 
-        // Sort lines and labels according to camera-space depth.
+        // Reorder all lines and labels according to depth.
         ApplyCanvasDrawOrder();
     }
 
     private void ApplyCanvasDrawOrder()
     {
-        // Reset order before sorting.
+        // Reset order.
         for (int i = 0; i < drawOrder.Length; i++)
             drawOrder[i] = i;
 
-        // Sort all six objects together, farthest first.
+        // Sort farthest first, closest last.
+        // Higher sibling index is rendered on top.
         for (int i = 0; i < drawOrder.Length - 1; i++)
         {
             for (int j = i + 1; j < drawOrder.Length; j++)
@@ -421,7 +419,7 @@ public class GalacticOrientationCompass : MonoBehaviour
             }
         }
 
-        // Apply the resulting Canvas sibling order.
+        // Apply Canvas sibling order.
         for (int i = 0; i < drawOrder.Length; i++)
         {
             int index = drawOrder[i];
@@ -432,40 +430,6 @@ public class GalacticOrientationCompass : MonoBehaviour
 
             rect.SetSiblingIndex(i);
         }
-    }
-
-    private bool TryWorldToPanelLocal(
-        Vector3 worldPosition,
-        out Vector2 panelPosition)
-    {
-        panelPosition = Vector2.zero;
-
-        if (viewerUnityCamera == null ||
-            uiCanvas == null ||
-            uiPanel == null)
-        {
-            return false;
-        }
-
-        Vector3 screenPosition =
-            viewerUnityCamera.WorldToScreenPoint(worldPosition);
-
-        if (screenPosition.z <= 0f)
-            return false;
-
-        Camera canvasCamera =
-            uiCanvas.renderMode == RenderMode.ScreenSpaceOverlay
-                ? null
-                : (uiCanvas.worldCamera != null
-                    ? uiCanvas.worldCamera
-                    : viewerUnityCamera);
-
-        return RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            uiPanel,
-            new Vector2(screenPosition.x, screenPosition.y),
-            canvasCamera,
-            out panelPosition
-        );
     }
 
     private void ClearCompass()

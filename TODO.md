@@ -1,16 +1,8 @@
 # TODO:
 
-- the x,y,z and HUD display is infront of canvases, move them behind or disable for VR
-
-- fix presentation
-
-# CHECK LATER
-
-- the camera rotates wrongly in VR, make it rotate only left right, without up-down
-- in VR move the achievement badge closer to center
-
 # DONE:
 
+- the x,y,z and HUD display is infront of canvases, move them behind or disable for VR
 - changed shaders of stars + dust + landmarks
 - turned clusters into shaders as stars
 - shorter landmarks names
@@ -19,6 +11,8 @@
 - the cursor point is rendered on top of the achievenemt, move it to back, or move achievenemt to front
 - add options to close the menu easier (an X button?)
 - enable gaming mode should be in menu instead of settings
+- the camera rotates wrongly in VR, make it rotate only left right, without up-down
+- the x,y,z moves when player does relative to coords text that doesnt
 
 # BONUS:
 

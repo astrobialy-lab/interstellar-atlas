@@ -33,11 +33,13 @@ public sealed class StarRenderFeature : ScriptableRendererFeature
         if (starBloomShader == null)
             starBloomShader = Shader.Find("Hidden/StarBloom");
 
+        int afterSkybox = (int)RenderPassEvent.AfterRenderingSkybox;
+
         renderPass = new StarRenderPass(compositeShader, starBloomShader, frameState);
-        renderPass.renderPassEvent = RenderPassEvent.BeforeRenderingTransparents;
+        renderPass.renderPassEvent = (RenderPassEvent)(afterSkybox + 1);
 
         finalCompositePass = new StarFinalCompositePass(finalCompositeShader, frameState);
-        finalCompositePass.renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing;
+        finalCompositePass.renderPassEvent = (RenderPassEvent)(afterSkybox + 2);
     }
 
     public override void AddRenderPasses(

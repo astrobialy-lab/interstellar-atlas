@@ -15,7 +15,7 @@ MonoBehaviour:
   m_Active: 1
   compositeShader: {fileID: 4800000, guid: c71ad30eccff3ed47a72058445e390c8, type: 3}
   finalCompositeShader: {fileID: 4800000, guid: 2b99cb4e47111eb45a87319b26eb4ba2, type: 3}
-  starBloomShader: {fileID: 0}
+  starBloomShader: {fileID: 4800000, guid: 08bdeae6030e4fe40a7d53848aa1f036, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -64,7 +64,7 @@ MonoBehaviour:
     failOperation: 0
     zFailOperation: 0
   m_ShadowTransparentReceive: 0
-  m_RenderingMode: 2
+  m_RenderingMode: 0
   m_DepthPrimingMode: 0
   m_CopyDepthMode: 0
   m_DepthAttachmentFormat: 0

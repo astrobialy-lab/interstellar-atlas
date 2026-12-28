@@ -594,9 +594,6 @@ public class VRPlayerController : MonoBehaviour
                 landmarkMarkerGenerator.SetMarkersVisible(true);
 
             SetLandmarkRayVisible(true);
-
-            if (orientation != null)
-                orientation.SetActive(true);
         }
         else
         {

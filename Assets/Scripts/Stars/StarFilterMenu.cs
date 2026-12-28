@@ -55,7 +55,6 @@ public class StarFilterMenu : MonoBehaviour
             canvasRoot = transform;
 
         Transform closeTransform = canvasRoot.Find("Panel/Close");
-
         if (closeTransform == null)
         {
             Debug.LogWarning(
@@ -64,7 +63,6 @@ public class StarFilterMenu : MonoBehaviour
         }
 
         closeButton = closeTransform.GetComponent<Button>();
-
         if (closeButton == null)
             closeButton = closeTransform.GetComponentInChildren<Button>(true);
 
@@ -87,35 +85,24 @@ public class StarFilterMenu : MonoBehaviour
     private void OnEnable()
     {
         if (starFilter != null)
-        {
-            starFilter.BrightnessFilterChanged +=
-                HandleBrightnessFilterChanged;
-        }
+            starFilter.BrightnessFilterChanged += HandleBrightnessFilterChanged;
     }
 
     private void OnDisable()
     {
         if (starFilter != null)
-        {
-            starFilter.BrightnessFilterChanged -=
-                HandleBrightnessFilterChanged;
-        }
+            starFilter.BrightnessFilterChanged -= HandleBrightnessFilterChanged;
     }
 
-    private void HandleBrightnessFilterChanged(
-        bool enabled,
-        float maxMagnitude)
+    private void HandleBrightnessFilterChanged(bool enabled, float maxMagnitude)
     {
         if (brightnessToggle != null)
-        {
             brightnessToggle.SetIsOnWithoutNotify(enabled);
-        }
 
         if (maxMagnitudeInput != null)
         {
             maxMagnitudeInput.SetTextWithoutNotify(
-                maxMagnitude.ToString(
-                    CultureInfo.InvariantCulture));
+                maxMagnitude.ToString(CultureInfo.InvariantCulture));
         }
     }
 
@@ -127,9 +114,7 @@ public class StarFilterMenu : MonoBehaviour
     public void OpenMenu()
     {
         LoadCurrentSettings();
-
         gameObject.SetActive(true);
-
         Canvas.ForceUpdateCanvases();
     }
 
@@ -150,132 +135,75 @@ public class StarFilterMenu : MonoBehaviour
     {
         if (starFilter == null)
         {
-            Debug.LogError(
-                "StarFilterMenu: Star Filter is not assigned.");
+            Debug.LogError("StarFilterMenu: Star Filter is not assigned.");
             return;
         }
 
         StarFilterSettings settings = starFilter.CreateSnapshot();
-
         HandleBrightnessFilterChanged(settings.useMagnitudeLimit, settings.maxMagnitude);
 
         if (massToggle != null)
             massToggle.isOn = settings.useMassRange;
-
         if (minMassInput != null)
-            minMassInput.text = settings.minMassSolar.ToString(
-                CultureInfo.InvariantCulture);
-
+            minMassInput.text = settings.minMassSolar.ToString(CultureInfo.InvariantCulture);
         if (maxMassInput != null)
-            maxMassInput.text = settings.maxMassSolar.ToString(
-                CultureInfo.InvariantCulture);
+            maxMassInput.text = settings.maxMassSolar.ToString(CultureInfo.InvariantCulture);
 
         if (ageToggle != null)
             ageToggle.isOn = settings.useAgeRange;
-
         if (minAgeInput != null)
-            minAgeInput.text = settings.minAgeGyr.ToString(
-                CultureInfo.InvariantCulture);
-
+            minAgeInput.text = settings.minAgeGyr.ToString(CultureInfo.InvariantCulture);
         if (maxAgeInput != null)
-            maxAgeInput.text = settings.maxAgeGyr.ToString(
-                CultureInfo.InvariantCulture);
+            maxAgeInput.text = settings.maxAgeGyr.ToString(CultureInfo.InvariantCulture);
 
         if (evolutionStageToggle != null)
-            evolutionStageToggle.isOn =
-                settings.useEvolutionStageRange;
-
+            evolutionStageToggle.isOn = settings.useEvolutionStageRange;
         if (minEvolutionStageInput != null)
-            minEvolutionStageInput.text =
-                settings.minEvolutionStage.ToString(
-                    CultureInfo.InvariantCulture);
-
+            minEvolutionStageInput.text = settings.minEvolutionStage.ToString(CultureInfo.InvariantCulture);
         if (maxEvolutionStageInput != null)
-            maxEvolutionStageInput.text =
-                settings.maxEvolutionStage.ToString(
-                    CultureInfo.InvariantCulture);
+            maxEvolutionStageInput.text = settings.maxEvolutionStage.ToString(CultureInfo.InvariantCulture);
 
         if (temperatureToggle != null)
-            temperatureToggle.isOn =
-                settings.useTemperatureRange;
-
+            temperatureToggle.isOn = settings.useTemperatureRange;
         if (minTemperatureInput != null)
-            minTemperatureInput.text =
-                settings.minTemperatureK.ToString(
-                    CultureInfo.InvariantCulture);
-
+            minTemperatureInput.text = settings.minTemperatureK.ToString(CultureInfo.InvariantCulture);
         if (maxTemperatureInput != null)
-            maxTemperatureInput.text =
-                settings.maxTemperatureK.ToString(
-                    CultureInfo.InvariantCulture);
+            maxTemperatureInput.text = settings.maxTemperatureK.ToString(CultureInfo.InvariantCulture);
     }
 
     public void ApplyFilter()
     {
         if (starFilter == null)
         {
-            Debug.LogError(
-                "StarFilterMenu: Star Filter is not assigned.");
+            Debug.LogError("StarFilterMenu: Star Filter is not assigned.");
             return;
         }
 
-        StarFilterSettings settings =
-            starFilter.CreateSnapshot();
+        StarFilterSettings settings = starFilter.CreateSnapshot();
 
         if (massToggle != null)
             settings.useMassRange = massToggle.isOn;
-
-        settings.minMassSolar =
-            ParseFloat(minMassInput, settings.minMassSolar);
-
-        settings.maxMassSolar =
-            ParseFloat(maxMassInput, settings.maxMassSolar);
+        settings.minMassSolar = ParseFloat(minMassInput, settings.minMassSolar);
+        settings.maxMassSolar = ParseFloat(maxMassInput, settings.maxMassSolar);
 
         if (ageToggle != null)
             settings.useAgeRange = ageToggle.isOn;
-
-        settings.minAgeGyr =
-            ParseFloat(minAgeInput, settings.minAgeGyr);
-
-        settings.maxAgeGyr =
-            ParseFloat(maxAgeInput, settings.maxAgeGyr);
+        settings.minAgeGyr = ParseFloat(minAgeInput, settings.minAgeGyr);
+        settings.maxAgeGyr = ParseFloat(maxAgeInput, settings.maxAgeGyr);
 
         if (evolutionStageToggle != null)
-            settings.useEvolutionStageRange =
-                evolutionStageToggle.isOn;
-
-        settings.minEvolutionStage =
-            ParseInt(
-                minEvolutionStageInput,
-                settings.minEvolutionStage);
-
-        settings.maxEvolutionStage =
-            ParseInt(
-                maxEvolutionStageInput,
-                settings.maxEvolutionStage);
+            settings.useEvolutionStageRange = evolutionStageToggle.isOn;
+        settings.minEvolutionStage = ParseInt(minEvolutionStageInput, settings.minEvolutionStage);
+        settings.maxEvolutionStage = ParseInt(maxEvolutionStageInput, settings.maxEvolutionStage);
 
         if (temperatureToggle != null)
             settings.useTemperatureRange = temperatureToggle.isOn;
-
-        settings.minTemperatureK =
-            ParseFloat(
-                minTemperatureInput,
-                settings.minTemperatureK);
-
-        settings.maxTemperatureK =
-            ParseFloat(
-                maxTemperatureInput,
-                settings.maxTemperatureK);
+        settings.minTemperatureK = ParseFloat(minTemperatureInput, settings.minTemperatureK);
+        settings.maxTemperatureK = ParseFloat(maxTemperatureInput, settings.maxTemperatureK);
 
         if (brightnessToggle != null)
-        {
-            settings.useMagnitudeLimit =
-                brightnessToggle.isOn;
-        }
-
-        settings.maxMagnitude = ParseFloat(
-            maxMagnitudeInput,
-            settings.maxMagnitude);
+            settings.useMagnitudeLimit = brightnessToggle.isOn;
+        settings.maxMagnitude = ParseFloat(maxMagnitudeInput, settings.maxMagnitude);
 
         starFilter.ApplySettings(settings);
     }
@@ -285,41 +213,27 @@ public class StarFilterMenu : MonoBehaviour
         CloseMenu();
     }
 
-    private static float ParseFloat(
-        TMP_InputField input,
-        float fallback)
+    private static float ParseFloat(TMP_InputField input, float fallback)
     {
         if (input == null)
             return fallback;
 
-        if (float.TryParse(
+        return float.TryParse(
             input.text,
             NumberStyles.Float,
             CultureInfo.InvariantCulture,
-            out float value))
-        {
-            return value;
-        }
-
-        return fallback;
+            out float value) ? value : fallback;
     }
 
-    private static int ParseInt(
-        TMP_InputField input,
-        int fallback)
+    private static int ParseInt(TMP_InputField input, int fallback)
     {
         if (input == null)
             return fallback;
 
-        if (int.TryParse(
+        return int.TryParse(
             input.text,
             NumberStyles.Integer,
             CultureInfo.InvariantCulture,
-            out int value))
-        {
-            return value;
-        }
-
-        return fallback;
+            out int value) ? value : fallback;
     }
 }

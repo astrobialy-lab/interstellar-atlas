@@ -4,7 +4,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
-using UnityEngine.XR.OpenXR;
 using XRCommonUsages = UnityEngine.XR.CommonUsages;
 using XRInputDevice = UnityEngine.XR.InputDevice;
 using XRInputDevices = UnityEngine.XR.InputDevices;
@@ -49,14 +48,16 @@ public class MenuController : MonoBehaviour
     [Header("Link")]
     public string moreUrl = "https://star-formation.com/";
 
-    private bool menuOpen = false;
-    private bool fastTravelWasOpen = false;
-    private bool previousMenuButton = false;
+    private bool previousMenuButton;
+    private bool externalPopupActive;
+    private bool menuStateInitialized;
+    private bool previousAnyMenuOpen;
 
     private readonly List<Button> closeButtons = new List<Button>();
 
     private void OnEnable()
     {
+        menuStateInitialized = false;
         RegisterCloseButtons();
         InitializeGamingModeButton();
     }
@@ -83,12 +84,10 @@ public class MenuController : MonoBehaviour
             return;
 
         Transform closeTransform = canvasRoot.transform.Find("Panel/Close");
-
         if (closeTransform == null)
             return;
 
         Button closeButton = closeTransform.GetComponent<Button>();
-
         if (closeButton == null)
             closeButton = closeTransform.GetComponentInChildren<Button>(true);
 
@@ -119,9 +118,7 @@ public class MenuController : MonoBehaviour
         {
             gamingModeButton.onClick.RemoveListener(ToggleGamingMode);
             gamingModeButton.onClick.AddListener(ToggleGamingMode);
-
-            gamingModeButtonText =
-                gamingModeButton.GetComponentInChildren<TMP_Text>(true);
+            gamingModeButtonText = gamingModeButton.GetComponentInChildren<TMP_Text>(true);
         }
 
         if (gameManager != null)
@@ -165,28 +162,18 @@ public class MenuController : MonoBehaviour
     private void UpdateGamingModeButtonLabel()
     {
         if (gamingModeButtonText == null && gamingModeButton != null)
-        {
-            gamingModeButtonText =
-                gamingModeButton.GetComponentInChildren<TMP_Text>(true);
-        }
+            gamingModeButtonText = gamingModeButton.GetComponentInChildren<TMP_Text>(true);
 
         if (gamingModeButtonText == null)
             return;
 
-        bool gamingModeActive =
-            gameManager != null && gameManager.IsGamingMode;
-
-        gamingModeButtonText.text = gamingModeActive
-            ? "Stop Gaming"
-            : "Start Gaming";
+        bool gamingModeActive = gameManager != null && gameManager.IsGamingMode;
+        gamingModeButtonText.text = gamingModeActive ? "Stop Gaming" : "Start Gaming";
     }
 
     private void Start()
     {
         InitializeGamingModeButton();
-
-        menuOpen = false;
-        fastTravelWasOpen = false;
 
         if (menuCanvas != null)
             menuCanvas.SetActive(false);
@@ -201,14 +188,14 @@ public class MenuController : MonoBehaviour
             settingsCanvas.gameObject.SetActive(false);
 
         ClearCurrentSelection();
-        SetPlayerControlsEnabled(true);
+        RefreshPlayerControlsState();
     }
 
     private void Update()
     {
         HandleKeyboardInput();
         HandleVRInput();
-        MonitorFastTravel();
+        MonitorMenuState();
     }
 
     private void LateUpdate()
@@ -228,7 +215,6 @@ public class MenuController : MonoBehaviour
             return;
 
         GameObject selected = EventSystem.current.currentSelectedGameObject;
-
         if (selected == null)
             return;
 
@@ -246,106 +232,121 @@ public class MenuController : MonoBehaviour
             EventSystem.current.SetSelectedGameObject(null);
     }
 
-    private void MonitorFastTravel()
+    private void MonitorMenuState()
     {
-        bool fastTravelActive =
-            fastTravelMenu != null &&
-            fastTravelMenu.IsOpen();
+        bool anyMenuOpen = IsAnyMenuOpen();
 
-        if (fastTravelWasOpen &&
-            !fastTravelActive &&
-            !IsAnotherMenuOpen())
+        if (!menuStateInitialized || anyMenuOpen != previousAnyMenuOpen)
         {
+            menuStateInitialized = true;
+            previousAnyMenuOpen = anyMenuOpen;
             ClearCurrentSelection();
-            SetPlayerControlsEnabled(true);
+            SetPlayerControlsEnabled(!anyMenuOpen);
         }
+    }
 
-        fastTravelWasOpen = fastTravelActive;
+    private void RefreshPlayerControlsState()
+    {
+        bool anyMenuOpen = IsAnyMenuOpen();
+
+        menuStateInitialized = true;
+        previousAnyMenuOpen = anyMenuOpen;
+        SetPlayerControlsEnabled(!anyMenuOpen);
+    }
+
+    private bool IsAnyMenuOpen()
+    {
+        return externalPopupActive ||
+            (firstControlsPopup != null && firstControlsPopup.IsOpen) ||
+            (menuCanvas != null && menuCanvas.activeInHierarchy) ||
+            (infoCanvas != null && infoCanvas.activeInHierarchy) ||
+            (controlsCanvas != null && controlsCanvas.activeInHierarchy) ||
+            (settingsCanvas != null && settingsCanvas.gameObject.activeInHierarchy) ||
+            (fastTravelMenu != null && fastTravelMenu.IsOpen()) ||
+            (starFilterMenu != null && starFilterMenu.IsOpen()) ||
+            (clusterFilterMenu != null && clusterFilterMenu.IsOpen()) ||
+            (markerPopup != null && markerPopup.gameObject.activeInHierarchy);
     }
 
     private void HandleKeyboardInput()
     {
         Keyboard keyboard = Keyboard.current;
-
         if (keyboard == null)
             return;
 
-        if (keyboard.escapeKey.wasPressedThisFrame ||
-            keyboard.mKey.wasPressedThisFrame)
-        {
+        if (keyboard.escapeKey.wasPressedThisFrame || keyboard.mKey.wasPressedThisFrame)
             HandleMenuKeyboardToggle();
-        }
     }
 
     private void HandleMenuKeyboardToggle()
     {
-        // Startup Controls Popup
+        // Startup Controls Popup.
         if (firstControlsPopup != null && firstControlsPopup.IsOpen)
         {
             firstControlsPopup.ClosePopup();
+            RefreshPlayerControlsState();
             return;
         }
 
-        // Prepared Controls Canvas
+        // Prepared Controls Canvas.
         if (controlsCanvas != null && controlsCanvas.activeSelf)
         {
             CloseControlsMenu();
             return;
         }
 
-        // Information / Credits Canvas
+        // Information / Credits Canvas.
         if (infoCanvas != null && infoCanvas.activeSelf)
         {
             CloseInfoMenu();
-            SetPlayerControlsEnabled(true);
             return;
         }
 
-        // Star Filter
+        // Star Filter.
         if (starFilterMenu != null && starFilterMenu.IsOpen())
         {
             starFilterMenu.CloseMenu();
             ClearCurrentSelection();
-            SetPlayerControlsEnabled(true);
+            RefreshPlayerControlsState();
             return;
         }
 
-        // Cluster Filter
+        // Cluster Filter.
         if (clusterFilterMenu != null && clusterFilterMenu.IsOpen())
         {
             clusterFilterMenu.CloseMenu();
             ClearCurrentSelection();
-            SetPlayerControlsEnabled(true);
+            RefreshPlayerControlsState();
             return;
         }
 
-        // Fast Travel
+        // Fast Travel.
         if (fastTravelMenu != null && fastTravelMenu.IsOpen())
         {
             fastTravelMenu.CloseMenu();
             ClearCurrentSelection();
-            SetPlayerControlsEnabled(true);
+            RefreshPlayerControlsState();
             return;
         }
 
-        // Landmark Popup
+        // Landmark Popup.
         if (markerPopup != null && markerPopup.gameObject.activeSelf)
         {
             markerPopup.Hide();
             ClearCurrentSelection();
-            SetPlayerControlsEnabled(true);
+            RefreshPlayerControlsState();
             return;
         }
 
-        // Settings Menu
+        // Settings Menu.
         if (settingsCanvas != null && settingsCanvas.gameObject.activeSelf)
         {
             CloseSettings();
             return;
         }
 
-        // Main Menu
-        if (menuOpen)
+        // Main Menu.
+        if (menuCanvas != null && menuCanvas.activeSelf)
             CloseMenu();
         else
             OpenMenu();
@@ -353,8 +354,7 @@ public class MenuController : MonoBehaviour
 
     private void HandleVRInput()
     {
-        XRInputDevice leftHand =
-            XRInputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        XRInputDevice leftHand = XRInputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
 
         bool menuButton = false;
         bool leftHandValid = leftHand.isValid;
@@ -362,15 +362,12 @@ public class MenuController : MonoBehaviour
         if (leftHandValid)
         {
             // Left controller Menu button.
-            leftHand.TryGetFeatureValue(
-                XRCommonUsages.menuButton,
-                out menuButton);
+            leftHand.TryGetFeatureValue(XRCommonUsages.menuButton, out menuButton);
         }
 
         bool menuPressed = menuButton && !previousMenuButton;
         previousMenuButton = menuButton;
 
-        // Keep the Menu button functionality.
         if (menuPressed)
         {
             HandleMenuKeyboardToggle();
@@ -388,26 +385,18 @@ public class MenuController : MonoBehaviour
             if (leftHandValid)
             {
                 Vector2 leftStick = Vector2.zero;
-
-                leftHand.TryGetFeatureValue(
-                    XRCommonUsages.primary2DAxis,
-                    out leftStick);
-
+                leftHand.TryGetFeatureValue(XRCommonUsages.primary2DAxis, out leftStick);
                 fastTravelMenu.HandleStickNavigation(leftStick);
             }
 
             return;
         }
 
-        // No manual X-button selection.
         // Controller pointing, hovering, and clicking are handled by the UI.
     }
 
     private void OpenMenu()
     {
-        menuOpen = true;
-        fastTravelWasOpen = false;
-
         ClearCurrentSelection();
 
         if (infoCanvas != null)
@@ -419,15 +408,12 @@ public class MenuController : MonoBehaviour
         if (menuCanvas != null)
             menuCanvas.SetActive(true);
 
-        SetPlayerControlsEnabled(false);
-
+        RefreshPlayerControlsState();
         Canvas.ForceUpdateCanvases();
     }
 
     private void CloseMenu()
     {
-        menuOpen = false;
-
         if (menuCanvas != null)
             menuCanvas.SetActive(false);
 
@@ -438,7 +424,7 @@ public class MenuController : MonoBehaviour
             controlsCanvas.SetActive(false);
 
         ClearCurrentSelection();
-        SetPlayerControlsEnabled(true);
+        RefreshPlayerControlsState();
     }
 
     public void SetPlayerControlsEnabled(bool enabled)
@@ -450,8 +436,7 @@ public class MenuController : MonoBehaviour
             desktopPlayerController.enabled = enabled;
 
         // Manage the mouse cursor in desktop mode only.
-        if (desktopPlayerController != null &&
-            !UnityEngine.XR.XRSettings.isDeviceActive)
+        if (desktopPlayerController != null && !UnityEngine.XR.XRSettings.isDeviceActive)
         {
             if (enabled)
             {
@@ -468,30 +453,9 @@ public class MenuController : MonoBehaviour
 
     public void SetExternalPopupMode(bool active)
     {
+        externalPopupActive = active;
         ClearCurrentSelection();
-
-        if (active)
-        {
-            SetPlayerControlsEnabled(false);
-            return;
-        }
-
-        // Don't enable gameplay while another menu is open.
-        if (!IsAnotherMenuOpen())
-            SetPlayerControlsEnabled(true);
-    }
-
-    private bool IsAnotherMenuOpen()
-    {
-        return menuOpen ||
-            (menuCanvas != null && menuCanvas.activeInHierarchy) ||
-            (infoCanvas != null && infoCanvas.activeInHierarchy) ||
-            (controlsCanvas != null && controlsCanvas.activeInHierarchy) ||
-            (settingsCanvas != null && settingsCanvas.gameObject.activeInHierarchy) ||
-            (fastTravelMenu != null && fastTravelMenu.IsOpen()) ||
-            (starFilterMenu != null && starFilterMenu.IsOpen()) ||
-            (clusterFilterMenu != null && clusterFilterMenu.IsOpen()) ||
-            (markerPopup != null && markerPopup.gameObject.activeInHierarchy);
+        RefreshPlayerControlsState();
     }
 
     public void ShowControls()
@@ -501,9 +465,6 @@ public class MenuController : MonoBehaviour
             Debug.LogError("MenuController: Controls Canvas is not assigned.");
             return;
         }
-
-        menuOpen = false;
-        fastTravelWasOpen = false;
 
         ClearCurrentSelection();
 
@@ -515,22 +476,17 @@ public class MenuController : MonoBehaviour
 
         controlsCanvas.SetActive(true);
 
-        SetPlayerControlsEnabled(false);
-
+        RefreshPlayerControlsState();
         Canvas.ForceUpdateCanvases();
     }
 
-    // Assign this method to the close button on the prepared Controls Canvas.
     public void CloseControlsMenu()
     {
         if (controlsCanvas != null)
             controlsCanvas.SetActive(false);
 
         ClearCurrentSelection();
-
-        // Avoid enabling gameplay if another menu is still open.
-        if (!IsAnotherMenuOpen())
-            SetPlayerControlsEnabled(true);
+        RefreshPlayerControlsState();
     }
 
     public void ShowCredits()
@@ -620,8 +576,6 @@ public class MenuController : MonoBehaviour
             return;
         }
 
-        menuOpen = false;
-
         ClearCurrentSelection();
 
         if (menuCanvas != null)
@@ -638,8 +592,7 @@ public class MenuController : MonoBehaviour
 
         infoCanvas.SetActive(true);
 
-        SetPlayerControlsEnabled(false);
-
+        RefreshPlayerControlsState();
         Canvas.ForceUpdateCanvases();
     }
 
@@ -649,6 +602,7 @@ public class MenuController : MonoBehaviour
             infoCanvas.SetActive(false);
 
         ClearCurrentSelection();
+        RefreshPlayerControlsState();
     }
 
     public void OpenFastTravel()
@@ -658,8 +612,6 @@ public class MenuController : MonoBehaviour
             Debug.LogError("MenuController: Fast Travel Menu is not assigned.");
             return;
         }
-
-        menuOpen = false;
 
         ClearCurrentSelection();
 
@@ -672,8 +624,8 @@ public class MenuController : MonoBehaviour
         if (controlsCanvas != null)
             controlsCanvas.SetActive(false);
 
-        fastTravelWasOpen = true;
         fastTravelMenu.OpenMenu();
+        RefreshPlayerControlsState();
     }
 
     public void OpenStarFilter()
@@ -683,8 +635,6 @@ public class MenuController : MonoBehaviour
             Debug.LogError("MenuController: Star Filter Menu is not assigned.");
             return;
         }
-
-        menuOpen = false;
 
         ClearCurrentSelection();
 
@@ -698,6 +648,7 @@ public class MenuController : MonoBehaviour
             controlsCanvas.SetActive(false);
 
         starFilterMenu.OpenMenu();
+        RefreshPlayerControlsState();
     }
 
     public void OpenClusterFilter()
@@ -707,8 +658,6 @@ public class MenuController : MonoBehaviour
             Debug.LogError("MenuController: Cluster Filter Menu is not assigned.");
             return;
         }
-
-        menuOpen = false;
 
         ClearCurrentSelection();
 
@@ -722,6 +671,7 @@ public class MenuController : MonoBehaviour
             controlsCanvas.SetActive(false);
 
         clusterFilterMenu.OpenMenu();
+        RefreshPlayerControlsState();
     }
 
     public void OpenSettings()
@@ -731,9 +681,6 @@ public class MenuController : MonoBehaviour
             Debug.LogError("MenuController: Settings Canvas is not assigned.");
             return;
         }
-
-        menuOpen = false;
-        fastTravelWasOpen = false;
 
         ClearCurrentSelection();
 
@@ -748,8 +695,7 @@ public class MenuController : MonoBehaviour
 
         settingsCanvas.gameObject.SetActive(true);
 
-        SetPlayerControlsEnabled(false);
-
+        RefreshPlayerControlsState();
         Canvas.ForceUpdateCanvases();
     }
 
@@ -759,12 +705,47 @@ public class MenuController : MonoBehaviour
             settingsCanvas.gameObject.SetActive(false);
 
         ClearCurrentSelection();
-        SetPlayerControlsEnabled(true);
+        RefreshPlayerControlsState();
     }
 
     public void OpenLink()
     {
+        if (string.IsNullOrWhiteSpace(moreUrl))
+        {
+            Debug.LogWarning("MenuController: Website URL is empty.");
+            return;
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+    try
+    {
+        string webTaskUri =
+            "ovrweb://webtask?uri=" +
+            System.Uri.EscapeDataString(moreUrl);
+
+        using (var uriClass = new AndroidJavaClass("android.net.Uri"))
+        using (var uri = uriClass.CallStatic<AndroidJavaObject>(
+            "parse", webTaskUri))
+        using (var intent = new AndroidJavaObject(
+            "android.content.Intent",
+            "android.intent.action.VIEW",
+            uri))
+        using (var unityPlayer = new AndroidJavaClass(
+            "com.unity3d.player.UnityPlayer"))
+        using (var activity = unityPlayer.GetStatic<AndroidJavaObject>(
+            "currentActivity"))
+        {
+            activity.Call("startActivity", intent);
+        }
+    }
+    catch (System.Exception exception)
+    {
+        Debug.LogError(
+            $"MenuController: Failed to open Web Task.\n{exception}");
+    }
+#else
         Application.OpenURL(moreUrl);
+#endif
     }
 
     public void Quit()
